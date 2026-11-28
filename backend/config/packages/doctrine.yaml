@@ -4,7 +4,14 @@ doctrine:
 
         # IMPORTANT: You MUST configure your server version,
         # either here or in the DATABASE_URL env var (see .env file)
-        #server_version: '16'
+        #
+        # Sans cela, Doctrine interroge le serveur pour detecter la version
+        # quand l'URL ne porte pas "serverVersion=". Sur Render, l'URL fournie
+        # par l'integration n'en contient pas : la detection renvoie "" et
+        # DBAL leve InvalidPlatformVersion -> 500 sur tous les endpoints qui
+        # injectent une connexion (en local, .env porte serverVersion=16,
+        # d'ou l'absence du bug sur les postes de developpement).
+        server_version: '16'
 
         profiling_collect_backtrace: '%kernel.debug%'
     orm:
