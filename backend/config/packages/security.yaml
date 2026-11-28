@@ -28,10 +28,12 @@ security:
             stateless: true
             jwt: ~
 
-    #access_control:
-     #   - { path: ^/api/login, roles: PUBLIC_ACCESS }
-      #  - { path: ^/api/register, roles: PUBLIC_ACCESS }
-       # - { path: ^/api/measurements$, roles: PUBLIC_ACCESS, methods: [POST] }
-        #- { path: ^/api/devices/\d+/commands$, roles: PUBLIC_ACCESS, methods: [GET] }
-       # - { path: ^/api/commands/\d+$, roles: PUBLIC_ACCESS, methods: [PATCH] }
-        #- { path: ^/api, roles: IS_AUTHENTICATED_FULLY }
+    access_control:
+        - { path: ^/api/health, roles: PUBLIC_ACCESS }
+        - { path: ^/health, roles: PUBLIC_ACCESS }
+        - { path: ^/api/login, roles: PUBLIC_ACCESS }
+        - { path: ^/api/register, roles: PUBLIC_ACCESS }
+        - { path: ^/api/measurements$, roles: PUBLIC_ACCESS, methods: [POST] }
+        - { path: ^/api/devices/\d+/commands$, roles: PUBLIC_ACCESS, methods: [GET] }
+        - { path: ^/api/commands/\d+$, roles: PUBLIC_ACCESS, methods: [PATCH] }
+        - { path: ^/api, roles: IS_AUTHENTICATED_FULLY }
