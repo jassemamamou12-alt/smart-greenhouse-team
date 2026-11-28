@@ -23,10 +23,15 @@ services:
     runtime: static
 
     # Branche déployée automatiquement.
-    # `checksPass` = Render n'épublie QUE si la CI GitHub est verte :
-    # un code cassé n'atteint jamais le navigateur.
+    # `autoDeployTrigger: checksPass` = Render ne publie QUE si la CI
+    # GitHub est verte : un code cassé n'atteint jamais le navigateur.
+    #
+    # ⚠️ Piège du schéma Render : sur un site statique, `autoDeploy` est un
+    #    BOOLEAN (true/false) et la valeur textuelle (off/commit/checksPass)
+    #    va dans `autoDeployTrigger`. Écrire `autoDeploy: checksPass` fait
+    #    échouer le Blueprint avec "there was an issue".
     branch: development
-    autoDeploy: checksPass
+    autoDeployTrigger: checksPass
 
     # Build : installe Flutter (pas préinstallé sur Render), analyse,
     # teste, puis compile en web. Voir scripts/build-frontend.sh
