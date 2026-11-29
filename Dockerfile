@@ -39,6 +39,10 @@ RUN composer install \
 # 2) Code de l'application
 COPY backend/ .
 
+# Script de démarrage : migrations auto puis serveur (voir scripts/start-api.sh)
+COPY scripts/start-api.sh /app/start-api.sh
+RUN sed -i 's/\r$//' /app/start-api.sh && chmod +x /app/start-api.sh
+
 # 3) Autoloader optimisé + répertoires de cache Symfony
 RUN composer dump-autoload --optimize --no-scripts \
     && mkdir -p var/cache var/log \
@@ -51,5 +55,7 @@ ENV APP_ENV=prod \
 
 EXPOSE 10000
 
-# Serveur PHP intégré, écoute sur $PORT (variable imposée par Render)
-CMD ["sh", "-c", "php -d memory_limit=256M -S 0.0.0.0:${PORT} -t public public/router.php"]
+# Démarrage : migrations Doctrine appliquées AUTOMATIQUEMENT à chaque
+# déploiement (best effort — voir scripts/start-api.sh), puis serveur
+# PHP intégré, écoute sur $PORT (variable imposée par Render)
+CMD ["/app/start-api.sh"]
