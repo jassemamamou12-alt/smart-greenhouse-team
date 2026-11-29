@@ -1,5 +1,4 @@
 <?php
-// src/Controller/Api/HealthController.php
 namespace App\Controller\Api;
 
 use Doctrine\DBAL\Connection;
@@ -14,7 +13,7 @@ final class HealthController extends AbstractController
     public function __invoke(Connection $connection): JsonResponse
     {
         try {
-            $connection->executeQuery('SELECT 1'); // la base repond-elle ?
+            $connection->executeQuery('SELECT 1');
             $database = 'up';
             $code = 200;
         } catch (\Throwable) {

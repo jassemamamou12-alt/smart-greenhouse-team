@@ -12,3 +12,4 @@ frontend/.flutter-plugins-dependencies
 
 # --- Note ---
 # vendor/ et var/ sont ignorés par backend/.gitignore (Symfony)
+backend/config/jwt/*.pem

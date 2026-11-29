@@ -1,48 +1,100 @@
 <?php
 
-// src/Entity/Measurement.php
-// Code 12.4 - Chapitre 12, TP 17 - Smart Greenhouse
 namespace App\Entity;
 
+use ApiPlatform\Metadata\ApiResource;
 use App\Repository\MeasurementRepository;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
+use Symfony\Component\Serializer\Attribute\Groups;
 
 #[ORM\Entity(repositoryClass: MeasurementRepository::class)]
 #[ORM\Table(name: 'measurements')]
-#[ORM\UniqueConstraint(name: 'uq_measurements_sensor_time',
-    columns: ['sensor_id', 'measured_at'])]
+#[ORM\UniqueConstraint(name: 'uq_measurements_sensor_time', columns: ['sensor_id', 'measured_at'])]
+#[ApiResource(
+    normalizationContext: ['groups' => ['measurement:read']],
+    denormalizationContext: ['groups' => ['measurement:write']],
+)]
 class Measurement
 {
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column(type: Types::BIGINT)]
-    private ?string $id = null; // bigint : chaine en PHP
+    #[Groups(['measurement:read'])]
+    private ?string $id = null;
 
-    #[ORM\ManyToOne] // unidirectionnelle : pas de collection cote Sensor
-    #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
+    #[ORM\ManyToOne(inversedBy: 'measurements')]
+    #[ORM\JoinColumn(name: 'sensor_id', referencedColumnName: 'id', nullable: false, onDelete: 'CASCADE')]
+    #[Groups(['measurement:read', 'measurement:write'])]
     private ?Sensor $sensor = null;
 
-    #[ORM\Column(type: Types::FLOAT)]
-    private float $value = 0.0;
+    #[ORM\Column]
+    #[Groups(['measurement:read', 'measurement:write'])]
+    private ?float $value = null;
 
-    #[ORM\Column(type: Types::DATETIMETZ_IMMUTABLE)]
-    private \DateTimeImmutable $measuredAt;
+    #[ORM\Column]
+    #[Groups(['measurement:read', 'measurement:write'])]
+    private ?\DateTimeImmutable $measuredAt = null;
 
-    #[ORM\Column(type: Types::DATETIMETZ_IMMUTABLE)]
-    private \DateTimeImmutable $createdAt;
+    #[ORM\Column]
+    #[Groups(['measurement:read'])]
+    private ?\DateTimeImmutable $createdAt = null;
 
-    public function __construct(Sensor $sensor, float $value, \DateTimeImmutable $measuredAt)
+    public function __construct()
     {
-        $this->sensor = $sensor;
-        $this->value = $value;
-        $this->measuredAt = $measuredAt;
         $this->createdAt = new \DateTimeImmutable();
     }
 
+    public function getId(): ?string
+    {
+        return $this->id;
+    }
 
-    public function getId(): ?string { return $this->id; }
-    public function getSensor(): ?Sensor { return $this->sensor; }
-    public function getValue(): float { return $this->value; }
-    public function getMeasuredAt(): \DateTimeImmutable { return $this->measuredAt; }
+    public function getSensor(): ?Sensor
+    {
+        return $this->sensor;
+    }
+
+    public function setSensor(?Sensor $sensor): static
+    {
+        $this->sensor = $sensor;
+
+        return $this;
+    }
+
+    public function getValue(): ?float
+    {
+        return $this->value;
+    }
+
+    public function setValue(float $value): static
+    {
+        $this->value = $value;
+
+        return $this;
+    }
+
+    public function getMeasuredAt(): ?\DateTimeImmutable
+    {
+        return $this->measuredAt;
+    }
+
+    public function setMeasuredAt(\DateTimeImmutable $measuredAt): static
+    {
+        $this->measuredAt = $measuredAt;
+
+        return $this;
+    }
+
+    public function getCreatedAt(): ?\DateTimeImmutable
+    {
+        return $this->createdAt;
+    }
+
+    public function setCreatedAt(\DateTimeImmutable $createdAt): static
+    {
+        $this->createdAt = $createdAt;
+
+        return $this;
+    }
 }
