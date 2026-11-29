@@ -1,9 +1,7 @@
 <?php
 
-// src/Repository/MeasurementRepository.php
 namespace App\Repository;
 
-use App\Entity\Device;
 use App\Entity\Measurement;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
@@ -18,18 +16,28 @@ class MeasurementRepository extends ServiceEntityRepository
         parent::__construct($registry, Measurement::class);
     }
 
-    /**
-     * @return Measurement[]
-     */
-    public function findRecentForDevice(Device $device, int $limit = 20): array
-    {
-        return $this->createQueryBuilder('m')
-            ->join('m.sensor', 's')
-            ->andWhere('s.device = :device')
-            ->setParameter('device', $device) // parametre lie : pas d'injection SQL
-            ->orderBy('m.measuredAt', 'DESC')
-            ->setMaxResults($limit) // LIMIT
-            ->getQuery()
-            ->getResult();
-    }
+//    /**
+//     * @return Measurement[] Returns an array of Measurement objects
+//     */
+//    public function findByExampleField($value): array
+//    {
+//        return $this->createQueryBuilder('m')
+//            ->andWhere('m.exampleField = :val')
+//            ->setParameter('val', $value)
+//            ->orderBy('m.id', 'ASC')
+//            ->setMaxResults(10)
+//            ->getQuery()
+//            ->getResult()
+//        ;
+//    }
+
+//    public function findOneBySomeField($value): ?Measurement
+//    {
+//        return $this->createQueryBuilder('m')
+//            ->andWhere('m.exampleField = :val')
+//            ->setParameter('val', $value)
+//            ->getQuery()
+//            ->getOneOrNullResult()
+//        ;
+//    }
 }

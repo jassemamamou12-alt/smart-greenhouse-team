@@ -1,11 +1,8 @@
 <?php
 
-// src/Repository/CommandRepository.php
-// Exercice 4 - Chapitre 12 - Smart Greenhouse
 namespace App\Repository;
 
 use App\Entity\Command;
-use App\Entity\Device;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -19,18 +16,28 @@ class CommandRepository extends ServiceEntityRepository
         parent::__construct($registry, Command::class);
     }
 
-    /**
-     * @return Command[]
-     */
-    public function findPendingForDevice(Device $device): array
-    {
-        return $this->createQueryBuilder('c')
-            ->andWhere('c.device = :device')
-            ->andWhere('c.status = :status')
-            ->setParameter('device', $device)
-            ->setParameter('status', 'pending')
-            ->orderBy('c.createdAt', 'ASC')
-            ->getQuery()
-            ->getResult();
-    }
+//    /**
+//     * @return Command[] Returns an array of Command objects
+//     */
+//    public function findByExampleField($value): array
+//    {
+//        return $this->createQueryBuilder('c')
+//            ->andWhere('c.exampleField = :val')
+//            ->setParameter('val', $value)
+//            ->orderBy('c.id', 'ASC')
+//            ->setMaxResults(10)
+//            ->getQuery()
+//            ->getResult()
+//        ;
+//    }
+
+//    public function findOneBySomeField($value): ?Command
+//    {
+//        return $this->createQueryBuilder('c')
+//            ->andWhere('c.exampleField = :val')
+//            ->setParameter('val', $value)
+//            ->getQuery()
+//            ->getOneOrNullResult()
+//        ;
+//    }
 }
