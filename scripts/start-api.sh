@@ -29,5 +29,51 @@ else
     echo "[start-api] ECHEC des migrations — démarrage du serveur quand même" >&2
 fi
 
+# ---------------------------------------------------------------
+# 2) Cles JWT (Lexik) : generation automatique au demarrage
+#
+# Proleme corrige : sans JWT_SECRET_KEY / JWT_PUBLIC_KEY /
+# JWT_PASSPHRASE, TOUTE requete qui doit SIGNER un token
+# (POST /api/login) echoue en 500 — alors que /api/health repond 200.
+# Render ne fournit pas ces variables : on les produit au boot.
+#
+# Regle : si l environnement fournit deja les cles, on ne touche a RIEN
+# (permet de les definir plus tard depuis le dashboard Render).
+# Les fichiers vivent dans config/jwt/ (ignore par .gitignore) :
+# ils sont regeneres a chaque deploiement, donc les tokens emis avant
+# un deploy deviennent invalides (accepte pour un projet de demo).
+# ---------------------------------------------------------------
+if [ -z "${JWT_SECRET_KEY:-}" ] || [ -z "${JWT_PUBLIC_KEY:-}" ]; then
+    JWT_DIR="$(pwd)/config/jwt"
+    mkdir -p "${JWT_DIR}"
+
+    if [ ! -s "${JWT_DIR}/private.pem" ] || [ ! -s "${JWT_DIR}/public.pem" ]; then
+        echo "[start-api] generation des cles RSA 2048 dans ${JWT_DIR}"
+        # openssl CLI absent de l image php:8.4-cli : on utilise l extension PHP
+        php -r '
+            $res = openssl_pkey_new(["private_key_bits" => 2048, "private_key_type" => OPENSSL_KEYTYPE_RSA]);
+            if (false === $res) { fwrite(STDERR, "openssl_pkey_new: ".openssl_error_string().PHP_EOL); exit(1); }
+            $pass = getenv("JWT_PASSPHRASE") ?: "";
+            if (!openssl_pkey_export($res, $priv, $pass)) { fwrite(STDERR, "openssl_pkey_export: ".openssl_error_string().PHP_EOL); exit(1); }
+            $details = openssl_pkey_get_details($res);
+            if (false === $details || false === file_put_contents($argv[1], $priv)) {
+                fwrite(STDERR, "ecriture de la cle privee impossible".PHP_EOL); exit(1);
+            }
+            file_put_contents($argv[2], $details["key"].PHP_EOL);
+        ' "${JWT_DIR}/private.pem" "${JWT_DIR}/public.pem" \
+            || echo "[start-api] ECHEC de generation des cles JWT — /api/login restera en 500" >&2
+    else
+        echo "[start-api] cles JWT deja presentes, aucune regeneration"
+    fi
+
+    # Lexik accepte un chemin de fichier (AbstractKeyLoader::is_file)
+    export JWT_SECRET_KEY="${JWT_DIR}/private.pem"
+    export JWT_PUBLIC_KEY="${JWT_DIR}/public.pem"
+fi
+
+# Lexik lit %env(JWT_PASSPHRASE)% : doit TOUJOURS exister (vide si pas de phrase)
+export JWT_PASSPHRASE="${JWT_PASSPHRASE:-}"
+echo "[start-api] JWT_SECRET_KEY=${JWT_SECRET_KEY:-absent} JWT_PASSPHRASE=$([ -n "${JWT_PASSPHRASE}" ] && echo renseignee || echo vide)"
+
 echo "[start-api] serveur PHP sur 0.0.0.0:${PORT}"
 exec php -d memory_limit=256M -S 0.0.0.0:"${PORT}" -t public public/router.php
