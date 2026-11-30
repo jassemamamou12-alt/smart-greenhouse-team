@@ -23,6 +23,10 @@ security:
                 success_handler: lexik_jwt_authentication.handler.authentication_success
                 failure_handler: lexik_jwt_authentication.handler.authentication_failure
 
+        esp32_iot:
+            pattern: ^/api($|/docs|/contexts|/\.well-known|/measurements|/devices/\d+/commands|/commands/\d+)
+            security: false
+
         api:
             pattern: ^/api
             stateless: true
@@ -37,3 +41,4 @@ security:
         - { path: ^/api/devices/\d+/commands$, roles: PUBLIC_ACCESS, methods: [GET] }
         - { path: ^/api/commands/\d+$, roles: PUBLIC_ACCESS, methods: [PATCH] }
         - { path: ^/api, roles: IS_AUTHENTICATED_FULLY }
+
