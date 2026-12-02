@@ -23,6 +23,20 @@ security:
                 success_handler: lexik_jwt_authentication.handler.authentication_success
                 failure_handler: lexik_jwt_authentication.handler.authentication_failure
 
+        # Documentation API, contexts JSON-LD et JWKS publics (besoin demo/ESP32).
+        # Les endpoints commandes ne sont PAS dans ce pattern : le firewall `api`
+        # plus bas + access_control (GET/PATCH PUBLIC_ACCESS) les gerent, ce qui
+        # laisse POST/DELETE de commande PROTEGES (sinon n'importe qui piloterait
+        # les appareils sans jeton).
+        esp32_iot:
+            pattern: ^/api($|/docs|/contexts|/\.well-known)
+            security: false
+
+        esp32_measurements_post:
+            pattern: ^/api/measurements$
+            methods: [POST]
+            security: false
+
         api:
             pattern: ^/api
             stateless: true
@@ -37,3 +51,4 @@ security:
         - { path: ^/api/devices/\d+/commands$, roles: PUBLIC_ACCESS, methods: [GET] }
         - { path: ^/api/commands/\d+$, roles: PUBLIC_ACCESS, methods: [PATCH] }
         - { path: ^/api, roles: IS_AUTHENTICATED_FULLY }
+
