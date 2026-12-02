@@ -1,0 +1,54 @@
+security:
+    password_hashers:
+        Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface: 'auto'
+
+    providers:
+        app_user_provider:
+            entity:
+                class: App\Entity\User
+                property: email
+
+    firewalls:
+        dev:
+            pattern: ^/(_(profiler|wdt)|css|images|js)/
+            security: false
+
+        login:
+            pattern: ^/api/login
+            stateless: true
+            json_login:
+                check_path: /api/login
+                username_path: email
+                password_path: password
+                success_handler: lexik_jwt_authentication.handler.authentication_success
+                failure_handler: lexik_jwt_authentication.handler.authentication_failure
+
+        # Documentation API, contexts JSON-LD et JWKS publics (besoin demo/ESP32).
+        # Les endpoints commandes ne sont PAS dans ce pattern : le firewall `api`
+        # plus bas + access_control (GET/PATCH PUBLIC_ACCESS) les gerent, ce qui
+        # laisse POST/DELETE de commande PROTEGES (sinon n'importe qui piloterait
+        # les appareils sans jeton).
+        esp32_iot:
+            pattern: ^/api($|/docs|/contexts|/\.well-known)
+            security: false
+
+        esp32_measurements_post:
+            pattern: ^/api/measurements$
+            methods: [POST]
+            security: false
+
+        api:
+            pattern: ^/api
+            stateless: true
+            jwt: ~
+
+    access_control:
+        - { path: ^/api/health, roles: PUBLIC_ACCESS }
+        - { path: ^/health, roles: PUBLIC_ACCESS }
+        - { path: ^/api/login, roles: PUBLIC_ACCESS }
+        - { path: ^/api/register, roles: PUBLIC_ACCESS }
+        - { path: ^/api/measurements$, roles: PUBLIC_ACCESS, methods: [POST] }
+        - { path: ^/api/devices/\d+/commands$, roles: PUBLIC_ACCESS, methods: [GET] }
+        - { path: ^/api/commands/\d+$, roles: PUBLIC_ACCESS, methods: [PATCH] }
+        - { path: ^/api, roles: IS_AUTHENTICATED_FULLY }
+
