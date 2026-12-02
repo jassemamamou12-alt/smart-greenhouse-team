@@ -24,7 +24,12 @@ security:
                 failure_handler: lexik_jwt_authentication.handler.authentication_failure
 
         esp32_iot:
-            pattern: ^/api($|/docs|/contexts|/\.well-known|/measurements|/devices/\d+/commands|/commands/\d+)
+            pattern: ^/api($|/docs|/contexts|/\.well-known|/devices/\d+/commands|/commands/\d+)
+            security: false
+
+        esp32_measurements_post:
+            pattern: ^/api/measurements$
+            methods: [POST]
             security: false
 
         api:
