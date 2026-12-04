@@ -8,6 +8,7 @@ import 'screens/device_list_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/settings_screen.dart';
 import 'services/api_client.dart';
+import 'theme/app_theme.dart';
 
 void main() {
   runApp(const SmartGreenhouseApp());
@@ -39,13 +40,8 @@ class SmartGreenhouseApp extends StatelessWidget {
       child: MaterialApp(
         title: 'Smart Greenhouse',
         debugShowCheckedModeBanner: false,
-        theme: ThemeData(
-          colorSchemeSeed: Colors.green,
-          useMaterial3: true,
-          cardTheme: const CardThemeData(
-            margin: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          ),
-        ),
+        // Theme unique : les 7 ecrans partagent la meme identite.
+        theme: AppTheme.claire(),
         // Ecran affiche au demarrage : tant que personne n'est connecte,
         // on reste sur la connexion.
         initialRoute: '/login',

@@ -2,13 +2,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/auth_provider.dart';
+import '../theme/app_theme.dart';
 
 /// Ecran 1/7 — connexion a l'application.
 ///
-/// Formulaire (chapitre 15) relié a l'AuthProvider : apres une
-/// connexion reussie, il remplace l'ecran de connexion par le
-/// Dashboard (`pushReplacementNamed`) pour qu'un retour arriere
-/// ne ramene jamais a l'ecran de connexion.
+/// Formulaire relie a l'AuthProvider : apres une connexion reussie,
+/// il remplace l'ecran de connexion par le Dashboard (`pushReplacementNamed`).
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -17,17 +16,9 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  // Palette de l'ecran
-  static const Color _vertProfond = Color(0xFF0B3D2E);
-  static const Color _vert = Color(0xFF1E8E5A);
-  static const Color _menthe = Color(0xFF7BD389);
-  static const Color _fond = Color(0xFFF2F7F3);
-  static const Color _champ = Color(0xFFF1F6F2);
-  static const Color _texte = Color(0xFF16261D);
-
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   final TextEditingController _emailControleur =
-  TextEditingController(text: 'amel@example.com');
+      TextEditingController(text: 'amel@example.com');
   final TextEditingController _motDePasseControleur = TextEditingController();
   bool _enCours = false;
   bool _masquerMotDePasse = true;
@@ -43,8 +34,6 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _seConnecter() async {
     if (!_formKey.currentState!.validate()) return;
 
-    // Provider lu avant le await : aucun contexte utilise apres une
-    // attente asynchrone sans garde `mounted`.
     final AuthProvider auth = context.read<AuthProvider>();
     setState(() {
       _enCours = true;
@@ -66,76 +55,41 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  /// Style commun des champs de saisie.
-  InputDecoration _decoration({
-    required String label,
-    required IconData icone,
-    Widget? suffixe,
-  }) {
-    OutlineInputBorder bordure(Color couleur, [double largeur = 1.5]) =>
-        OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide(color: couleur, width: largeur),
-        );
-
-    return InputDecoration(
-      labelText: label,
-      labelStyle: const TextStyle(color: Colors.black45),
-      floatingLabelStyle: const TextStyle(
-        color: _vert,
-        fontWeight: FontWeight.w600,
-      ),
-      prefixIcon: Icon(icone, color: _vert),
-      suffixIcon: suffixe,
-      filled: true,
-      fillColor: _champ,
-      contentPadding:
-      const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
-      enabledBorder: bordure(Colors.transparent),
-      focusedBorder: bordure(_vert, 1.8),
-      errorBorder: bordure(Colors.red.shade300),
-      focusedErrorBorder: bordure(Colors.red.shade500, 1.8),
-    );
+  void _remplirDemo() {
+    _emailControleur.text = 'amel@example.com';
+    _motDePasseControleur.text = 'serre2026';
+    setState(() => _erreur = null);
   }
 
-  /// Petit cercle decoratif de l'en-tete.
-  Widget _cercle(double taille, int alpha) {
+  Widget _cercle(double taille, Color couleur) {
     return Container(
       width: taille,
       height: taille,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: Colors.white.withAlpha(alpha),
-      ),
+      decoration: BoxDecoration(shape: BoxShape.circle, color: couleur),
     );
   }
 
-  /// Pastille d'information sous la carte.
-  Widget _pastille(IconData icone, String texte) {
+  Widget _pastille(IconData icone, String texte, Color couleur) {
     return Column(
       children: <Widget>[
         Container(
-          padding: const EdgeInsets.all(12),
+          width: 48,
+          height: 48,
           decoration: BoxDecoration(
             color: Colors.white,
-            shape: BoxShape.circle,
-            boxShadow: <BoxShadow>[
-              BoxShadow(
-                color: _vert.withAlpha(30),
-                blurRadius: 12,
-                offset: const Offset(0, 4),
-              ),
-            ],
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: Palette.encre.withAlpha(10)),
+            boxShadow: ombreDouce(alpha: 18, flou: 16, decalage: const Offset(0, 6)),
           ),
-          child: Icon(icone, color: _vert, size: 22),
+          child: Icon(icone, color: couleur, size: 22),
         ),
         const SizedBox(height: 6),
         Text(
           texte,
           style: const TextStyle(
-            fontSize: 12,
-            color: Colors.black54,
-            fontWeight: FontWeight.w500,
+            fontSize: 11.5,
+            color: Palette.brume,
+            fontWeight: FontWeight.w600,
           ),
         ),
       ],
@@ -145,27 +99,33 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _fond,
+      backgroundColor: Palette.sable,
       body: Stack(
         children: <Widget>[
-          // ----- En-tete en vague -----
+          // ----- En-tete botanique en vague -----
           ClipPath(
             clipper: _VagueClipper(),
             child: Container(
-              height: 330,
+              height: 350,
               width: double.infinity,
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: <Color>[_vertProfond, _vert],
-                ),
-              ),
+              decoration: const BoxDecoration(gradient: Palette.hero),
               child: Stack(
                 children: <Widget>[
-                  Positioned(top: -40, right: -30, child: _cercle(160, 25)),
-                  Positioned(top: 90, left: -50, child: _cercle(130, 18)),
-                  Positioned(top: 40, right: 90, child: _cercle(40, 30)),
+                  Positioned(
+                    top: -50,
+                    right: -30,
+                    child: _cercle(180, Colors.white.withAlpha(20)),
+                  ),
+                  Positioned(
+                    top: 100,
+                    left: -55,
+                    child: _cercle(140, Palette.menthe.withAlpha(24)),
+                  ),
+                  Positioned(
+                    top: 46,
+                    right: 105,
+                    child: _cercle(44, Colors.white.withAlpha(28)),
+                  ),
                 ],
               ),
             ),
@@ -176,26 +136,27 @@ class _LoginScreenState extends State<LoginScreen> {
             child: Center(
               child: SingleChildScrollView(
                 padding:
-                const EdgeInsets.symmetric(horizontal: 22, vertical: 16),
+                    const EdgeInsets.symmetric(horizontal: 22, vertical: 16),
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 420),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
-                      // Logo + titre
+                      // Badge logo + identite
                       Container(
-                        padding: const EdgeInsets.all(14),
+                        padding: const EdgeInsets.all(15),
                         decoration: BoxDecoration(
-                          color: Colors.white.withAlpha(35),
+                          color: Colors.white.withAlpha(32),
                           shape: BoxShape.circle,
                           border: Border.all(
-                            color: Colors.white.withAlpha(90),
+                            color: Colors.white.withAlpha(95),
                             width: 1.5,
                           ),
+                          boxShadow: ombreGlow(Palette.menthe, alpha: 45, flou: 20),
                         ),
                         child: const Icon(
-                          Icons.eco,
-                          size: 44,
+                          Icons.eco_rounded,
+                          size: 42,
                           color: Colors.white,
                         ),
                       ),
@@ -203,33 +164,44 @@ class _LoginScreenState extends State<LoginScreen> {
                       const Text(
                         'Smart Greenhouse',
                         style: TextStyle(
-                          fontSize: 28,
+                          fontSize: 29,
                           fontWeight: FontWeight.w800,
                           color: Colors.white,
-                          letterSpacing: 0.4,
+                          letterSpacing: -0.4,
                         ),
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Votre serre, connectée et sous contrôle',
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: Colors.white.withAlpha(220),
+                      const SizedBox(height: 5),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withAlpha(24),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          'Votre serre, connectée et sous contrôle',
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: Colors.white.withAlpha(230),
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
                       ),
-                      const SizedBox(height: 30),
+                      const SizedBox(height: 26),
 
-                      // Carte animee (apparition en fondu + glissement)
+                      // Carte de connexion animee
                       TweenAnimationBuilder<double>(
                         tween: Tween<double>(begin: 0, end: 1),
-                        duration: const Duration(milliseconds: 700),
+                        duration: const Duration(milliseconds: 650),
                         curve: Curves.easeOutCubic,
                         builder:
                             (BuildContext context, double v, Widget? child) {
                           return Opacity(
                             opacity: v,
                             child: Transform.translate(
-                              offset: Offset(0, 30 * (1 - v)),
+                              offset: Offset(0, 24 * (1 - v)),
                               child: child,
                             ),
                           );
@@ -239,102 +211,131 @@ class _LoginScreenState extends State<LoginScreen> {
                           decoration: BoxDecoration(
                             color: Colors.white,
                             borderRadius: BorderRadius.circular(28),
-                            boxShadow: <BoxShadow>[
-                              BoxShadow(
-                                color: _vertProfond.withAlpha(40),
-                                blurRadius: 36,
-                                offset: const Offset(0, 16),
-                              ),
-                            ],
+                            border: Border.all(
+                              color: Palette.encre.withAlpha(10),
+                            ),
+                            boxShadow: ombreDouce(
+                              alpha: 34,
+                              flou: 36,
+                              decalage: const Offset(0, 16),
+                            ),
                           ),
                           child: Form(
                             key: _formKey,
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: <Widget>[
-                                const Text(
-                                  'Bon retour 👋',
-                                  style: TextStyle(
-                                    fontSize: 24,
-                                    fontWeight: FontWeight.w800,
-                                    color: _texte,
-                                  ),
+                                Row(
+                                  children: <Widget>[
+                                    const Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: <Widget>[
+                                          Text(
+                                            'Bon retour',
+                                            style: TextStyle(
+                                              fontSize: 24,
+                                              fontWeight: FontWeight.w800,
+                                              color: Palette.encre,
+                                              letterSpacing: -0.4,
+                                            ),
+                                          ),
+                                          SizedBox(height: 3),
+                                          Text(
+                                            'Connectez-vous pour piloter vos serres',
+                                            style: TextStyle(
+                                              fontSize: 13.5,
+                                              color: Palette.brume,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    Container(
+                                      padding: const EdgeInsets.all(10),
+                                      decoration: BoxDecoration(
+                                        gradient: Palette.doux,
+                                        borderRadius: BorderRadius.circular(14),
+                                      ),
+                                      child: const Icon(
+                                        Icons.lock_open_rounded,
+                                        color: Palette.vertProfond,
+                                        size: 20,
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                                const SizedBox(height: 4),
-                                const Text(
-                                  'Connectez-vous pour gérer votre serre',
-                                  style: TextStyle(
-                                    fontSize: 13.5,
-                                    color: Colors.black54,
-                                  ),
-                                ),
-                                const SizedBox(height: 24),
+                                const SizedBox(height: 22),
                                 TextFormField(
                                   controller: _emailControleur,
-                                  decoration: _decoration(
-                                    label: 'E-mail',
-                                    icone: Icons.alternate_email,
+                                  textInputAction: TextInputAction.next,
+                                  decoration: const InputDecoration(
+                                    labelText: 'E-mail',
+                                    prefixIcon: Icon(Icons.alternate_email_rounded),
                                   ),
                                   keyboardType: TextInputType.emailAddress,
                                   validator: (String? v) =>
-                                  (v == null || !v.contains('@'))
-                                      ? 'E-mail invalide'
-                                      : null,
+                                      (v == null || !v.contains('@'))
+                                          ? 'E-mail invalide'
+                                          : null,
                                 ),
                                 const SizedBox(height: 14),
                                 TextFormField(
                                   controller: _motDePasseControleur,
-                                  decoration: _decoration(
-                                    label: 'Mot de passe',
-                                    icone: Icons.lock_outline,
-                                    suffixe: IconButton(
+                                  textInputAction: TextInputAction.done,
+                                  onFieldSubmitted: (_) => _seConnecter(),
+                                  decoration: InputDecoration(
+                                    labelText: 'Mot de passe',
+                                    prefixIcon: const Icon(Icons.lock_outline_rounded),
+                                    suffixIcon: IconButton(
                                       icon: Icon(
                                         _masquerMotDePasse
                                             ? Icons.visibility_outlined
                                             : Icons.visibility_off_outlined,
-                                        color: Colors.black38,
                                       ),
-                                      onPressed: () => setState(() =>
-                                      _masquerMotDePasse =
-                                      !_masquerMotDePasse),
+                                      onPressed: () => setState(
+                                        () => _masquerMotDePasse =
+                                            !_masquerMotDePasse,
+                                      ),
                                     ),
                                   ),
                                   obscureText: _masquerMotDePasse,
                                   validator: (String? v) =>
-                                  (v == null || v.length < 8)
-                                      ? 'Au moins 8 caractères'
-                                      : null,
+                                      (v == null || v.length < 8)
+                                          ? 'Au moins 8 caractères'
+                                          : null,
                                 ),
 
-                                // Message d'erreur
                                 if (_erreur != null) ...<Widget>[
                                   const SizedBox(height: 16),
                                   Container(
                                     padding: const EdgeInsets.symmetric(
-                                      horizontal: 12,
-                                      vertical: 10,
+                                      horizontal: 14,
+                                      vertical: 11,
                                     ),
                                     decoration: BoxDecoration(
-                                      color: Colors.red.shade50,
+                                      gradient: Palette.chaud,
                                       borderRadius: BorderRadius.circular(14),
                                       border: Border.all(
-                                        color: Colors.red.shade100,
+                                        color: Palette.corail.withAlpha(80),
                                       ),
                                     ),
                                     child: Row(
                                       children: <Widget>[
-                                        Icon(
-                                          Icons.error_outline,
-                                          color: Colors.red.shade600,
+                                        const Icon(
+                                          Icons.error_outline_rounded,
+                                          color: Palette.corail,
                                           size: 20,
                                         ),
                                         const SizedBox(width: 8),
                                         Expanded(
                                           child: Text(
                                             _erreur!,
-                                            style: TextStyle(
-                                              color: Colors.red.shade700,
+                                            style: const TextStyle(
+                                              color: Palette.corail,
                                               fontSize: 13,
+                                              fontWeight: FontWeight.w600,
                                             ),
                                           ),
                                         ),
@@ -342,98 +343,114 @@ class _LoginScreenState extends State<LoginScreen> {
                                     ),
                                   ),
                                 ],
-                                const SizedBox(height: 24),
+                                const SizedBox(height: 22),
 
-                                // Bouton en degrade
                                 SizedBox(
                                   height: 54,
                                   child: _enCours
                                       ? const Center(
-                                    child: CircularProgressIndicator(
-                                      color: _vert,
-                                    ),
-                                  )
+                                          child: CircularProgressIndicator(
+                                            color: Palette.vert,
+                                          ),
+                                        )
                                       : DecoratedBox(
+                                          decoration: BoxDecoration(
+                                            gradient: Palette.action,
+                                            borderRadius:
+                                                BorderRadius.circular(18),
+                                            boxShadow: ombreGlow(
+                                              Palette.vert,
+                                              alpha: 80,
+                                              flou: 16,
+                                            ),
+                                          ),
+                                          child: ElevatedButton(
+                                            onPressed: _seConnecter,
+                                            style: ElevatedButton.styleFrom(
+                                              backgroundColor:
+                                                  Colors.transparent,
+                                              shadowColor: Colors.transparent,
+                                              foregroundColor: Colors.white,
+                                              shape: RoundedRectangleBorder(
+                                                borderRadius:
+                                                    BorderRadius.circular(18),
+                                              ),
+                                            ),
+                                            child: const Row(
+                                              mainAxisAlignment:
+                                                  MainAxisAlignment.center,
+                                              children: <Widget>[
+                                                Text(
+                                                  'Se connecter',
+                                                  style: TextStyle(
+                                                    fontSize: 16,
+                                                    fontWeight: FontWeight.w700,
+                                                    letterSpacing: 0.3,
+                                                  ),
+                                                ),
+                                                SizedBox(width: 8),
+                                                Icon(
+                                                  Icons.arrow_forward_rounded,
+                                                  size: 20,
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                ),
+                                const SizedBox(height: 18),
+
+                                // Carte compte demo cliquable
+                                InkWell(
+                                  onTap: _remplirDemo,
+                                  borderRadius: BorderRadius.circular(16),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 14,
+                                      vertical: 12,
+                                    ),
                                     decoration: BoxDecoration(
-                                      gradient: const LinearGradient(
-                                        colors: <Color>[_vert, _menthe],
+                                      gradient: Palette.doux,
+                                      borderRadius: BorderRadius.circular(16),
+                                      border: Border.all(
+                                        color: Palette.vert.withAlpha(45),
                                       ),
-                                      borderRadius:
-                                      BorderRadius.circular(16),
-                                      boxShadow: <BoxShadow>[
-                                        BoxShadow(
-                                          color: _vert.withAlpha(90),
-                                          blurRadius: 16,
-                                          offset: const Offset(0, 8),
+                                    ),
+                                    child: Row(
+                                      children: <Widget>[
+                                        Container(
+                                          padding: const EdgeInsets.all(8),
+                                          decoration: BoxDecoration(
+                                            color: Colors.white,
+                                            borderRadius:
+                                                BorderRadius.circular(10),
+                                          ),
+                                          child: const Icon(
+                                            Icons.key_rounded,
+                                            color: Palette.vert,
+                                            size: 18,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 10),
+                                        const Expanded(
+                                          child: Text(
+                                            'Compte démo : amel@example.com\n'
+                                            'Mot de passe : serre2026',
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              color: Palette.vertProfond,
+                                              fontWeight: FontWeight.w600,
+                                              height: 1.4,
+                                            ),
+                                          ),
+                                        ),
+                                        const Icon(
+                                          Icons.touch_app_rounded,
+                                          size: 18,
+                                          color: Palette.vert,
                                         ),
                                       ],
                                     ),
-                                    child: ElevatedButton(
-                                      onPressed: _seConnecter,
-                                      style: ElevatedButton.styleFrom(
-                                        backgroundColor:
-                                        Colors.transparent,
-                                        shadowColor: Colors.transparent,
-                                        foregroundColor: Colors.white,
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius:
-                                          BorderRadius.circular(16),
-                                        ),
-                                      ),
-                                      child: const Row(
-                                        mainAxisAlignment:
-                                        MainAxisAlignment.center,
-                                        children: <Widget>[
-                                          Text(
-                                            'Se connecter',
-                                            style: TextStyle(
-                                              fontSize: 16,
-                                              fontWeight: FontWeight.w700,
-                                              letterSpacing: 0.4,
-                                            ),
-                                          ),
-                                          SizedBox(width: 8),
-                                          Icon(
-                                            Icons.arrow_forward_rounded,
-                                            size: 20,
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(height: 20),
-
-                                // Compte de demonstration
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 14,
-                                    vertical: 12,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: _champ,
-                                    borderRadius: BorderRadius.circular(14),
-                                  ),
-                                  child: const Row(
-                                    children: <Widget>[
-                                      Icon(
-                                        Icons.key_rounded,
-                                        color: _vert,
-                                        size: 20,
-                                      ),
-                                      SizedBox(width: 10),
-                                      Expanded(
-                                        child: Text(
-                                          'Compte de démonstration :\n'
-                                              'amel@example.com / serre2026',
-                                          style: TextStyle(
-                                            fontSize: 12.5,
-                                            color: _vertProfond,
-                                            height: 1.4,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
                                   ),
                                 ),
                               ],
@@ -441,15 +458,31 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                         ),
                       ),
-                      const SizedBox(height: 26),
+                      const SizedBox(height: 24),
 
-                      // Pastilles decoratives
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                         children: <Widget>[
-                          _pastille(Icons.thermostat, 'Température'),
-                          _pastille(Icons.water_drop_outlined, 'Humidité'),
-                          _pastille(Icons.wb_sunny_outlined, 'Lumière'),
+                          _pastille(
+                            Icons.thermostat_rounded,
+                            'Climat',
+                            const Color(0xFFEA580C),
+                          ),
+                          _pastille(
+                            Icons.water_drop_rounded,
+                            'Arrosage',
+                            Palette.ciel,
+                          ),
+                          _pastille(
+                            Icons.wb_sunny_rounded,
+                            'Lumière',
+                            Palette.ambre,
+                          ),
+                          _pastille(
+                            Icons.grass_rounded,
+                            'Substrat',
+                            Palette.vert,
+                          ),
                         ],
                       ),
                     ],
@@ -464,12 +497,12 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 }
 
-/// Decoupe le bas de l'en-tete en forme de vague.
+/// Decoupe le bas de l'en-tete en forme de vague organique.
 class _VagueClipper extends CustomClipper<Path> {
   @override
   Path getClip(Size size) {
     final Path chemin = Path()
-      ..lineTo(0, size.height - 50)
+      ..lineTo(0, size.height - 52)
       ..quadraticBezierTo(
         size.width * 0.25,
         size.height,
@@ -480,7 +513,7 @@ class _VagueClipper extends CustomClipper<Path> {
         size.width * 0.85,
         size.height - 60,
         size.width,
-        size.height - 20,
+        size.height - 22,
       )
       ..lineTo(size.width, 0)
       ..close();
