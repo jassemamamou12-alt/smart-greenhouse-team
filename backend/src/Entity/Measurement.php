@@ -3,6 +3,11 @@
 namespace App\Entity;
 
 use ApiPlatform\Metadata\ApiResource;
+use ApiPlatform\Metadata\Delete;
+use ApiPlatform\Metadata\Get;
+use ApiPlatform\Metadata\GetCollection;
+use ApiPlatform\Metadata\Post;
+use App\Controller\MeasurementController;
 use App\Repository\MeasurementRepository;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
@@ -12,6 +17,20 @@ use Symfony\Component\Serializer\Attribute\Groups;
 #[ORM\Table(name: 'measurements')]
 #[ORM\UniqueConstraint(name: 'uq_measurements_sensor_time', columns: ['sensor_id', 'measured_at'])]
 #[ApiResource(
+    operations: [
+        new GetCollection(),
+        new Get(),
+        new Post(
+            uriTemplate: '/measurements',
+            controller: MeasurementController::class . '::create',
+            read: false,
+            deserialize: false,
+            validate: false,
+            write: false,
+            name: 'api_measurements_create',
+        ),
+        new Delete(),
+    ],
     normalizationContext: ['groups' => ['measurement:read']],
     denormalizationContext: ['groups' => ['measurement:write']],
 )]
