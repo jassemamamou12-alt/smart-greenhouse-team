@@ -168,20 +168,20 @@ class _HeroDashboard extends StatelessWidget {
                     Row(
                       children: <Widget>[
                         Container(
-                          padding: const EdgeInsets.all(4),
+                          padding: const EdgeInsets.all(2.5),
                           decoration: BoxDecoration(
-                            color: Colors.white.withAlpha(28),
+                            color: Colors.white.withAlpha(30),
                             borderRadius: BorderRadius.circular(14),
                             border: Border.all(
-                              color: Colors.white.withAlpha(45),
+                              color: Palette.menthe.withAlpha(110),
                             ),
                           ),
                           child: ClipRRect(
-                            borderRadius: BorderRadius.circular(9),
+                            borderRadius: BorderRadius.circular(11),
                             child: Image.asset(
                               'assets/logo.png',
-                              width: 22,
-                              height: 22,
+                              width: 34,
+                              height: 34,
                               fit: BoxFit.cover,
                             ),
                           ),

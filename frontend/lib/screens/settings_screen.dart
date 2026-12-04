@@ -325,15 +325,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         padding: EdgeInsets.symmetric(vertical: 12),
                         child: Divider(),
                       ),
-                      const Row(
+                      Row(
                         children: <Widget>[
-                          Icon(
-                            Icons.info_outline_rounded,
-                            color: Palette.brume,
-                            size: 20,
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(10),
+                            child: Image.asset(
+                              'assets/logo.png',
+                              width: 32,
+                              height: 32,
+                              fit: BoxFit.cover,
+                            ),
                           ),
-                          SizedBox(width: 12),
-                          Expanded(
+                          const SizedBox(width: 12),
+                          const Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: <Widget>[
