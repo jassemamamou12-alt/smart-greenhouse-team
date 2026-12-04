@@ -28,21 +28,28 @@ class SensorScreen extends StatelessWidget {
         : evaluerMesure(sensor.type, derniere.value);
     final Color couleur = couleurPourEtat(etat);
 
+    // Pas de mesure : on n'entre jamais dans les statistiques
+    // (`reduce` sur une liste vide lancerait une exception).
+    if (mesures.isEmpty) {
+      return Scaffold(
+        appBar: AppBar(title: Text(libellePourCapteur(sensor.type))),
+        body: Center(
+          child: Text('Aucune mesure pour ${libellePourCapteur(sensor.type)}'),
+        ),
+      );
+    }
+
     final double mini =
         mesures.map((Measurement m) => m.value).reduce((a, b) => a < b ? a : b);
     final double maxi =
         mesures.map((Measurement m) => m.value).reduce((a, b) => a > b ? a : b);
     final double moyenne =
         mesures.fold<double>(0, (double s, Measurement m) => s + m.value) /
-            (mesures.isEmpty ? 1 : mesures.length);
+            mesures.length;
 
     return Scaffold(
       appBar: AppBar(title: Text(libellePourCapteur(sensor.type))),
-      body: mesures.isEmpty
-          ? Center(
-              child: Text('Aucune mesure pour ${libellePourCapteur(sensor.type)}'),
-            )
-          : ListView(
+      body: ListView(
               padding: const EdgeInsets.all(24),
               children: <Widget>[
                 Icon(

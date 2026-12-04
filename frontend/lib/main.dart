@@ -17,23 +17,41 @@ void main() {
 ///
 /// Une seule instance de chaque provider est creee ici, en haut de
 /// l'arbre : elle est partagee par tous les ecrans qui en ont besoin.
-/// L'ApiClient est fourni tel quel (il n'a pas d'etat a notifier) et
-/// peut etre remplace par un client factice dans les tests.
-class SmartGreenhouseApp extends StatelessWidget {
+///
+/// L'ApiClient est cree UNE fois (StatefulWidget) puis partage par
+/// l'AuthProvider, le DevicesProvider et le Badge d'etat : le jeton
+/// pose au login est donc visible de partout, et un seul `http.Client`
+/// porte toutes les requetes. Un client factice peut etre injecte
+/// dans les tests via [apiClient].
+class SmartGreenhouseApp extends StatefulWidget {
   const SmartGreenhouseApp({super.key, this.apiClient});
 
   final ApiClient? apiClient;
 
   @override
+  State<SmartGreenhouseApp> createState() => _SmartGreenhouseAppState();
+}
+
+class _SmartGreenhouseAppState extends State<SmartGreenhouseApp> {
+  /// Instance unique : `late final` pour ne jamais en recréer.
+  late final ApiClient _client = widget.apiClient ?? ApiClient();
+
+  @override
+  void dispose() {
+    _client.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
-        Provider<ApiClient>.value(value: apiClient ?? ApiClient()),
+        Provider<ApiClient>.value(value: _client),
         ChangeNotifierProvider<AuthProvider>(
-          create: (_) => AuthProvider(),
+          create: (_) => AuthProvider(api: _client),
         ),
         ChangeNotifierProvider<DevicesProvider>(
-          create: (_) => DevicesProvider(),
+          create: (_) => DevicesProvider(api: _client),
         ),
       ],
       child: MaterialApp(
