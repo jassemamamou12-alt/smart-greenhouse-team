@@ -16,34 +16,45 @@ void main() {
 
 /// Point d'entree de l'application Smart Greenhouse.
 ///
-/// Une seule instance de chaque provider est creee ici, en haut de
-/// l'arbre : elle est partagee par tous les ecrans qui en ont besoin.
-/// L'ApiClient est fourni tel quel (il n'a pas d'etat a notifier) et
-/// peut etre remplace par un client factice dans les tests.
-class SmartGreenhouseApp extends StatelessWidget {
+/// L'ApiClient est cree UNE fois puis partage par l'AuthProvider,
+/// le DevicesProvider et le badge d'etat : le jeton JWT pose au login
+/// est donc disponible partout.
+class SmartGreenhouseApp extends StatefulWidget {
   const SmartGreenhouseApp({super.key, this.apiClient});
 
   final ApiClient? apiClient;
 
   @override
+  State<SmartGreenhouseApp> createState() => _SmartGreenhouseAppState();
+}
+
+class _SmartGreenhouseAppState extends State<SmartGreenhouseApp> {
+  late final ApiClient _client = widget.apiClient ?? ApiClient();
+
+  @override
+  void dispose() {
+    if (widget.apiClient == null) {
+      _client.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
-        Provider<ApiClient>.value(value: apiClient ?? ApiClient()),
+        Provider<ApiClient>.value(value: _client),
         ChangeNotifierProvider<AuthProvider>(
-          create: (_) => AuthProvider(),
+          create: (_) => AuthProvider(api: _client),
         ),
         ChangeNotifierProvider<DevicesProvider>(
-          create: (_) => DevicesProvider(),
+          create: (_) => DevicesProvider(api: _client),
         ),
       ],
       child: MaterialApp(
         title: 'Smart Greenhouse',
         debugShowCheckedModeBanner: false,
-        // Theme unique : les 7 ecrans partagent la meme identite.
         theme: AppTheme.claire(),
-        // Ecran affiche au demarrage : tant que personne n'est connecte,
-        // on reste sur la connexion.
         initialRoute: '/login',
         routes: <String, WidgetBuilder>{
           '/login': (_) => const LoginScreen(),

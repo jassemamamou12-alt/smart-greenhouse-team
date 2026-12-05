@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -32,6 +34,7 @@ class DashboardScreen extends StatefulWidget {
 class _DashboardScreenState extends State<DashboardScreen> {
   ApiStatus _statusApi = ApiStatus.unknown;
   int? _serreSelectionneeId;
+  Timer? _timerRafraichissement;
 
   @override
   void initState() {
@@ -41,6 +44,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
       context.read<DevicesProvider>().charger();
       _verifierApi();
     });
+    _timerRafraichissement = Timer.periodic(
+      const Duration(seconds: 15),
+      (_) {
+        if (!mounted) return;
+        context.read<DevicesProvider>().rafraichirSilencieusement();
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _timerRafraichissement?.cancel();
+    super.dispose();
   }
 
   Future<void> _verifierApi() async {
@@ -467,8 +483,17 @@ class _ContenuDashboard extends StatelessWidget {
             action: 'Tout voir',
             onAction: () => Navigator.pushNamed(context, '/devices'),
           ),
-          for (final Device device in provider.devices)
-            CarteAppareil(
+          if (provider.devices.isEmpty)
+            EtatVide(
+              icone: Icons.eco_outlined,
+              message: 'Aucune serre enregistrée',
+              sousTitre:
+                  'Vérifiez que des appareils sont associés à ce compte sur l’API.',
+              onReessayer: onActualiserTout,
+            )
+          else
+            for (final Device device in provider.devices)
+              CarteAppareil(
               device: device,
               commandeEnAttente: provider.aCommandeEnAttente(device.id),
               dernieresMesures:

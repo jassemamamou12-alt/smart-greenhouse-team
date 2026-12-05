@@ -433,7 +433,7 @@ class _CarteCommandesState extends State<_CarteCommandes> {
     setState(() => _envoiEnCours = true);
 
     final DevicesProvider provider = context.read<DevicesProvider>();
-    await provider.creerCommande(
+    final Command? cmd = await provider.creerCommande(
       deviceId: widget.device.id,
       actuator: actuator,
       action: action,
@@ -442,6 +442,15 @@ class _CarteCommandesState extends State<_CarteCommandes> {
 
     if (!mounted) return;
     setState(() => _envoiEnCours = false);
+    if (cmd == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            provider.messageErreur ?? 'Impossible d’envoyer la commande',
+          ),
+        ),
+      );
+    }
   }
 
   @override
