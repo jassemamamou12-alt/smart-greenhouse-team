@@ -5,7 +5,11 @@
 # 1) Applique les migrations Doctrine EN PREMIER
 #    → une nouvelle table créée par une PR ne casse plus la prod :
 #      le schéma est à jour AVANT le premier trafic.
-# 2) Démarre le serveur PHP intégré.
+# 2) Execute le seed de demonstration (idempotent, best effort)
+#    → l'API demarre avec des serres, capteurs et mesures reelles.
+# 3) Genere les cles JWT au boot (Lexik) si l'environnement n'en
+#    fournit pas : POST /api/login ne renvoie plus de 500.
+# 4) Démarre le serveur PHP intégré.
 #
 # Règles :
 #   - les migrations sont "best effort" : si la base est injoignable
@@ -30,7 +34,31 @@ else
 fi
 
 # ---------------------------------------------------------------
-# 2) Cles JWT (Lexik) : generation automatique au demarrage
+# 2) Seed de demonstration (best effort)
+#
+# Peuple au premier demarrage : user de demo, 3 serres, 12 capteurs
+# et ~120 mesures sur 24 h. Le script est IDEMPOTENT : il se rejoue
+# a chaque boot sans creer de doublon et complete seulement ce qui
+# manque (mesures si la table compte moins de 100 lignes).
+#
+# Meme regle que les migrations : si la base est injoignable ou si
+# le seed echoue, on LOG l'erreur et on demarre quand meme — un
+# echec de seed ne doit jamais empecher l'API de repondre (sinon
+# Render redemarre en boucle et on perd les logs).
+#
+# Resultat attendu en prod : GET /api/devices passe de
+# totalItems: 0 a totalItems: 3, donc le frontend affiche des
+# serres reelles au lieu d'une liste vide.
+# ---------------------------------------------------------------
+echo "[start-api] seed de demonstration (best effort) ..."
+if php bin/seed.php 2>&1; then
+    echo "[start-api] seed OK"
+else
+    echo "[start-api] ECHEC du seed — démarrage du serveur quand même" >&2
+fi
+
+# ---------------------------------------------------------------
+# 3) Cles JWT (Lexik) : generation automatique au demarrage
 #
 # Proleme corrige : sans JWT_SECRET_KEY / JWT_PUBLIC_KEY /
 # JWT_PASSPHRASE, TOUTE requete qui doit SIGNER un token
