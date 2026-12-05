@@ -25,8 +25,7 @@ class ReponseApi {
   List<dynamic>? get liste => _brut is List<dynamic> ? _brut : null;
 
   /// Vrai si le serveur a repondu 2xx avec un corps exploitable.
-  bool get ok =>
-      statusCode >= 200 && statusCode < 300 && _brut != null;
+  bool get ok => statusCode >= 200 && statusCode < 300 && _brut != null;
 }
 
 /// Client HTTP pour parler a l'API Symfony.
@@ -34,8 +33,8 @@ class ReponseApi {
 /// Apporte :
 ///   - [token] : jeton JWT pose apres `POST /api/login`, automatiquement
 ///     ajoute en header `Authorization: Bearer` sur chaque requete
-///     (les routes `/api/devices|sensors|measurements|commands` exigent
-///     ce jeton, sinon 401) ;
+///     suivante (les routes `/api/devices|sensors|measurements|commands`
+///     exigent ce jeton, sinon 401) ;
 ///   - [get]/[post] : renvoient la reponse complete (statut + corps)
 ///     pour que l'appelant puisse distinguer un refus d'acces (401)
 ///     d'une coupure reseau (0) ;
@@ -48,12 +47,12 @@ class ApiClient {
   final http.Client _client;
   final String _baseUrl;
 
+  static const Duration _timeout = Duration(seconds: 20);
+
   /// Jeton JWT courant ; `null` tant que personne n'est connecte.
-  /// Pose par l'AuthProvider apres `POST /api/login`, envoye en
-  /// `Authorization: Bearer` sur chaque requete suivante.
   String? token;
 
-  /// En-tetes communs : JSON attendu + jeton si on en a un.
+  /// En-tetes communs : JSON/JSON-LD attendu + jeton si disponible.
   Map<String, String> get _enTetes => <String, String>{
         'Accept': 'application/ld+json, application/json',
         if (token != null) 'Authorization': 'Bearer $token',
@@ -64,10 +63,9 @@ class ApiClient {
     try {
       final response = await _client
           .get(Uri.parse('$_baseUrl${AppConfig.healthEndpoint}'))
-          .timeout(const Duration(seconds: 8));
+          .timeout(_timeout);
       return response.statusCode == 200;
     } catch (_) {
-      // API hors ligne, timeout, CORS... on considere que c'est KO.
       return false;
     }
   }
@@ -83,7 +81,7 @@ class ApiClient {
     try {
       final response = await _client
           .get(Uri.parse('$_baseUrl$path'), headers: _enTetes)
-          .timeout(const Duration(seconds: 8));
+          .timeout(_timeout);
       return ReponseApi(response.statusCode, _decoder(response.body));
     } catch (_) {
       return const ReponseApi(0, null);
@@ -102,14 +100,13 @@ class ApiClient {
             },
             body: jsonEncode(corps),
           )
-          .timeout(const Duration(seconds: 8));
+          .timeout(_timeout);
       return ReponseApi(response.statusCode, _decoder(response.body));
     } catch (_) {
       return const ReponseApi(0, null);
     }
   }
 
-  /// Decode le corps en objet ou tableau JSON ; `null` si illisible.
   Object? _decoder(String body) {
     try {
       return jsonDecode(body);

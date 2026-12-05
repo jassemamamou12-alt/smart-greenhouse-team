@@ -6,44 +6,36 @@ import '../models/measurement.dart';
 import '../models/sensor.dart';
 import '../services/api_client.dart';
 
-/// Etat d'une donnee chargee depuis un serveur (chapitre 16.3).
+/// Etat d'une donnee chargee depuis un serveur.
 enum ChargementEtat { initial, enCours, succes, erreur }
 
 /// Etat partage des appareils, de leurs mesures et de leurs commandes.
 ///
-/// Cree une seule fois en haut de l'arbre (main.dart) et lu par le
-/// Dashboard, la liste, le detail et les ecrans de capteur.
-///
 /// Toutes les donnees proviennent de l'API reelle :
-///   - `GET /api/devices`                     -> serres (JSON-LD Hydra) ;
-///   - `GET /api/sensors`                     -> capteurs, groupes par serre ;
-///   - `GET /api/devices/{id}/measurements`   -> historique (tableau JSON) ;
-///   - `GET /api/commands`                    -> statuts des commandes ;
-///   - `POST /api/devices/{id}/commands`      -> creation d'une commande.
+///   - `GET /api/devices`                   -> serres (JSON-LD Hydra) ;
+///   - `GET /api/sensors`                   -> capteurs, groupes par serre ;
+///   - `GET /api/devices/{id}/measurements` -> historique (tableau JSON) ;
+///   - `GET /api/commands`                  -> statuts des commandes ;
+///   - `POST /api/devices/{id}/commands`    -> creation d'une commande.
 class DevicesProvider extends ChangeNotifier {
   DevicesProvider({ApiClient? api})
       : _api = api ?? ApiClient(),
         _proprietaire = api == null;
 
   final ApiClient _api;
-
-  /// `true` si le client a ete cree ici (et doit donc etre libere).
   final bool _proprietaire;
 
   ChargementEtat _etat = ChargementEtat.initial;
   List<Device> _devices = <Device>[];
   List<Command> _commandes = <Command>[];
-
-  /// Historique par identifiant d'appareil, du plus ancien au plus recent.
   final Map<int, List<Measurement>> _mesures = <int, List<Measurement>>{};
-
   String? _messageErreur;
+  bool _rafraichissementEnCours = false;
 
   ChargementEtat get etat => _etat;
   List<Device> get devices => List<Device>.unmodifiable(_devices);
   String? get messageErreur => _messageErreur;
 
-  /// Appareil connu par son identifiant, ou `null` s'il n'existe plus.
   Device? deviceParId(int id) {
     for (final Device d in _devices) {
       if (d.id == id) return d;
@@ -54,7 +46,6 @@ class DevicesProvider extends ChangeNotifier {
   int nombreAppareilsActifs() =>
       _devices.where((Device d) => d.isActive).length;
 
-  /// Commandes (tous statuts confondus) d'un appareil, plus recente d'abord.
   List<Command> commandesDe(int deviceId) => List<Command>.unmodifiable(
         _commandes.where((Command c) => c.deviceId == deviceId),
       );
@@ -63,15 +54,24 @@ class DevicesProvider extends ChangeNotifier {
         (Command c) => c.deviceId == deviceId && c.estEnAttente,
       );
 
-  /// Charge depuis l'API les serres, leurs capteurs, leur historique
-  /// de mesures et l'etat des commandes.
+  /// Charge depuis l'API les serres, capteurs, mesures et commandes.
   Future<void> charger() async {
     _etat = ChargementEtat.enCours;
     _messageErreur = null;
-    notifyListeners(); // previent les Consumer : afficher le chargement
+    notifyListeners();
+    await _synchroniser(signalerErreur: true);
+  }
 
+  /// Rafraichit silencieusement les donnees en arriere-plan sans
+  /// remplacer l'ecran par un spinner (ideal pour le polling live).
+  Future<void> rafraichirSilencieusement() async {
+    if (_rafraichissementEnCours || _etat == ChargementEtat.enCours) return;
+    await _synchroniser(signalerErreur: false);
+  }
+
+  Future<void> _synchroniser({required bool signalerErreur}) async {
+    _rafraichissementEnCours = true;
     try {
-      // 1. Serres de l'utilisateur (JSON-LD : {"member": [...]}).
       final ReponseApi reponseAppareils = await _api.get('/api/devices');
       if (reponseAppareils.statusCode == 401) {
         throw const _SessionExpiree();
@@ -81,11 +81,9 @@ class DevicesProvider extends ChangeNotifier {
       }
       final List<dynamic> membres = _membres(reponseAppareils);
 
-      // 2. Capteurs : groupes par appareil (la relation est un IRI
-      //    `/api/devices/{id}` ou un objet embarque selon le contexte).
       final ReponseApi reponseCapteurs = await _api.get('/api/sensors');
       final Map<int, List<Sensor>> capteursParAppareil =
-          reponseCapteurs.ok ? _groupesCapteurs(reponseCapteurs) : {};
+          reponseCapteurs.ok ? _groupesCapteurs(reponseCapteurs) : <int, List<Sensor>>{};
 
       final List<Device> appareils = <Device>[
         for (final dynamic m in membres)
@@ -93,9 +91,6 @@ class DevicesProvider extends ChangeNotifier {
             _deviceDepuisJson(m, capteursParAppareil),
       ];
 
-      // 3. Historique de chaque serre en parallele : route custom
-      //    qui renvoie un tableau JSON exactement compatible avec
-      //    `Measurement.fromJson` (deviceId + type de capteur inclus).
       final List<ReponseApi> reponsesMesures =
           await Future.wait<ReponseApi>(<Future<ReponseApi>>[
         for (final Device d in appareils)
@@ -104,25 +99,25 @@ class DevicesProvider extends ChangeNotifier {
       _mesures.clear();
       for (int i = 0; i < appareils.length; i++) {
         final ReponseApi reponse = reponsesMesures[i];
-        if (!reponse.ok || reponse.liste == null) continue;
+        if (!reponse.ok) continue;
+        final List<dynamic>? brutListe =
+            reponse.liste ?? (reponse.corps?['member'] as List<dynamic>?);
+        if (brutListe == null) continue;
         final List<Measurement> liste = <Measurement>[];
-        for (final dynamic m in reponse.liste!) {
+        for (final dynamic m in brutListe) {
           if (m is! Map<String, dynamic>) continue;
           try {
             liste.add(Measurement.fromJson(m));
           } catch (_) {
-            // Entree mal formee : on prefere l'ignorer a un plantage.
+            // Entree mal formee ignoree.
           }
         }
-        // L'API renvoie du plus recent au plus ancien : on inverse
-        // pour que `.last` soit la valeur la plus recente.
-        liste.sort((Measurement a, Measurement b) =>
-            a.measuredAt.compareTo(b.measuredAt));
+        liste.sort(
+          (Measurement a, Measurement b) => a.measuredAt.compareTo(b.measuredAt),
+        );
         _mesures[appareils[i].id] = liste;
       }
 
-      // 4. Commandes : statuts recus de l'ESP32, limitees aux
-      //    serres de l'utilisateur.
       final ReponseApi reponseCommandes = await _api.get('/api/commands');
       if (reponseCommandes.ok) {
         final Set<int> ids = appareils.map((Device d) => d.id).toSet();
@@ -132,23 +127,29 @@ class DevicesProvider extends ChangeNotifier {
           final Command commande = _commandeDepuisJson(c);
           if (ids.contains(commande.deviceId)) chargees.add(commande);
         }
-        // Tri : plus recente d'abord (l'API renvoie deja du recent
-        // au ancien, on garantit l'ordre quoi qu'il arrive).
-        chargees.sort((Command a, Command b) =>
-            b.createdAt.compareTo(a.createdAt));
+        chargees.sort(
+          (Command a, Command b) => b.createdAt.compareTo(a.createdAt),
+        );
         _commandes = chargees;
       }
 
       _devices = appareils;
       _etat = ChargementEtat.succes;
+      _messageErreur = null;
     } on _SessionExpiree {
-      _messageErreur = 'Session expirée — reconnectez-vous';
-      _etat = ChargementEtat.erreur;
+      if (signalerErreur) {
+        _messageErreur = 'Session expirée — reconnectez-vous';
+        _etat = ChargementEtat.erreur;
+      }
     } catch (_) {
-      _messageErreur = 'Impossible de charger les appareils';
-      _etat = ChargementEtat.erreur;
+      if (signalerErreur) {
+        _messageErreur = 'Impossible de charger les appareils';
+        _etat = ChargementEtat.erreur;
+      }
+    } finally {
+      _rafraichissementEnCours = false;
     }
-    notifyListeners(); // previent les Consumer : afficher le resultat
+    notifyListeners();
   }
 
   /// Historique d'un capteur d'une serre, du plus ancien au plus recent.
@@ -166,14 +167,12 @@ class DevicesProvider extends ChangeNotifier {
     if (device == null) return <Measurement>[];
     return <Measurement>[
       for (final Sensor s in device.sensors)
-        if (mesures(deviceId, s.type).isNotEmpty) mesures(deviceId, s.type).last,
+        if (mesures(deviceId, s.type).isNotEmpty)
+          mesures(deviceId, s.type).last,
     ];
   }
 
   /// Cree une commande reelle via `POST /api/devices/{id}/commands`.
-  ///
-  /// Renvoie `null` si l'API a refuse (hors ligne, session expiree...) :
-  /// [messageErreur] detaille alors l'echec.
   Future<Command?> creerCommande({
     required int deviceId,
     required String actuator,
@@ -215,18 +214,19 @@ class DevicesProvider extends ChangeNotifier {
     super.dispose();
   }
 
-  // ------------------------------------------------------------------
-  // Parsing des reponses API.
-  // ------------------------------------------------------------------
+  static List<dynamic> _membres(ReponseApi reponse) {
+    if (reponse.corps?['member'] is List<dynamic>) {
+      return reponse.corps!['member'] as List<dynamic>;
+    }
+    if (reponse.corps?['hydra:member'] is List<dynamic>) {
+      return reponse.corps!['hydra:member'] as List<dynamic>;
+    }
+    if (reponse.liste != null) {
+      return reponse.liste!;
+    }
+    return <dynamic>[];
+  }
 
-  /// Membres d'une collection JSON-LD (`{"member": [...]}`), ou vide.
-  static List<dynamic> _membres(ReponseApi reponse) =>
-      reponse.corps?['member'] is List<dynamic>
-          ? reponse.corps!['member'] as List<dynamic>
-          : <dynamic>[];
-
-  /// Identifiant d'appareil depuis une relation : IRI string
-  /// `/api/devices/3` ou objet embarque `{"id": 3}`.
   static int? _deviceIdDepuis(dynamic relation) {
     if (relation is String) {
       final RegExpMatch? m = RegExp(r'/(\d+)$').firstMatch(relation);
@@ -253,19 +253,12 @@ class DevicesProvider extends ChangeNotifier {
       lastSeenAt: json['lastSeenAt'] is String
           ? DateTime.tryParse(json['lastSeenAt'] as String)
           : null,
-      // Priorite aux capteurs embarques dans GET /api/devices
-      // (relation exposee par le groupe `device:read`) ; repli sur
-      // GET /api/sensors si l'API les expose separement.
       sensors: _capteursEmbourses(json) ??
           capteursParAppareil[id] ??
           <Sensor>[],
     );
   }
 
-  /// Capteurs embarques dans l'appareil, ou `null` si absents.
-  ///
-  /// Accepte la forme Hydrate (`{"id": ..., "type": ..., ...}`) ; une
-  /// liste vide ou illisible rend `null` pour declencher le repli.
   static List<Sensor>? _capteursEmbourses(Map<String, dynamic> json) {
     final dynamic brut = json['sensors'];
     if (brut is! List<dynamic>) return null;
@@ -281,7 +274,6 @@ class DevicesProvider extends ChangeNotifier {
     return capteurs.isEmpty ? null : capteurs;
   }
 
-  /// Capteurs regroupes par identifiant d'appareil.
   static Map<int, List<Sensor>> _groupesCapteurs(ReponseApi reponse) {
     final Map<int, List<Sensor>> resultat = <int, List<Sensor>>{};
     for (final dynamic m in _membres(reponse)) {
@@ -303,8 +295,6 @@ class DevicesProvider extends ChangeNotifier {
   static Command _commandeDepuisJson(Map<String, dynamic> json) {
     return Command(
       id: (json['id'] as num?)?.toInt() ?? 0,
-      // GET /api/commands : relation `device` (IRI ou objet embarque) ;
-      // POST /api/devices/{id}/commands : champ scalaire `deviceId`.
       deviceId: _deviceIdDepuis(json['device']) ??
           (json['deviceId'] as num?)?.toInt() ??
           0,
@@ -322,7 +312,6 @@ class DevicesProvider extends ChangeNotifier {
   }
 }
 
-/// Signale un jeton JWT refuse (401) : message dedie a l'utilisateur.
 class _SessionExpiree implements Exception {
   const _SessionExpiree();
 }
