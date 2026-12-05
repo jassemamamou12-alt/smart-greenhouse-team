@@ -23,7 +23,7 @@ class MeasurementController extends AbstractController
         'soil_moisture' => [0.0, 100.0],
     ];
 
-    #[Route('/measurements', name: 'api_measurements_create', methods: ['POST'])]
+    // #[Route('/measurements', name: 'api_measurements_create', methods: ['POST'])]
     public function create(Request $request, EntityManagerInterface $em): JsonResponse
     {
         $plainToken = $request->headers->get('X-Device-Token');
