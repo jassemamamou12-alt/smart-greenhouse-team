@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -32,6 +34,7 @@ class DashboardScreen extends StatefulWidget {
 class _DashboardScreenState extends State<DashboardScreen> {
   ApiStatus _statusApi = ApiStatus.unknown;
   int? _serreSelectionneeId;
+  Timer? _timerRafraichissement;
 
   @override
   void initState() {
@@ -41,6 +44,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
       context.read<DevicesProvider>().charger();
       _verifierApi();
     });
+    _timerRafraichissement = Timer.periodic(
+      const Duration(seconds: 15),
+      (_) {
+        if (!mounted) return;
+        context.read<DevicesProvider>().rafraichirSilencieusement();
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _timerRafraichissement?.cancel();
+    super.dispose();
   }
 
   Future<void> _verifierApi() async {
@@ -168,18 +184,22 @@ class _HeroDashboard extends StatelessWidget {
                     Row(
                       children: <Widget>[
                         Container(
-                          padding: const EdgeInsets.all(9),
+                          padding: const EdgeInsets.all(2.5),
                           decoration: BoxDecoration(
-                            color: Colors.white.withAlpha(28),
+                            color: Colors.white.withAlpha(30),
                             borderRadius: BorderRadius.circular(14),
                             border: Border.all(
-                              color: Colors.white.withAlpha(45),
+                              color: Palette.menthe.withAlpha(110),
                             ),
                           ),
-                          child: const Icon(
-                            Icons.eco_rounded,
-                            color: Colors.white,
-                            size: 20,
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(11),
+                            child: Image.asset(
+                              'assets/logo.png',
+                              width: 34,
+                              height: 34,
+                              fit: BoxFit.cover,
+                            ),
                           ),
                         ),
                         const SizedBox(width: 10),
@@ -463,8 +483,17 @@ class _ContenuDashboard extends StatelessWidget {
             action: 'Tout voir',
             onAction: () => Navigator.pushNamed(context, '/devices'),
           ),
-          for (final Device device in provider.devices)
-            CarteAppareil(
+          if (provider.devices.isEmpty)
+            EtatVide(
+              icone: Icons.eco_outlined,
+              message: 'Aucune serre enregistrée',
+              sousTitre:
+                  'Vérifiez que des appareils sont associés à ce compte sur l’API.',
+              onReessayer: onActualiserTout,
+            )
+          else
+            for (final Device device in provider.devices)
+              CarteAppareil(
               device: device,
               commandeEnAttente: provider.aCommandeEnAttente(device.id),
               dernieresMesures:

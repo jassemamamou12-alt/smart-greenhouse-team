@@ -15,19 +15,10 @@ import 'package:smart_greenhouse/widgets/badge_statut_api.dart';
 
 /// Client factice complet : rejoue les routes reelles de l'API sans
 /// aucun appel reseau pendant les tests.
-///
-/// Fidel au contrat serveur :
-///   - `POST /api/login`          -> 200 `{token}` (JWT) ou 401 ;
-///   - `GET /api/devices`         -> JSON-LD Hydra `{"member": [...]}`,
-///     capteurs embarques dans chaque appareil ;
-///   - `GET /api/devices/{id}/measurements?limit=500` -> tableau JSON ;
-///   - `POST /api/devices/{id}/commands` -> 201, statut `pending` ;
-///   - toute autre route -> 404.
 class _FakeApiClient implements ApiClient {
   @override
   String? token;
 
-  /// Routes d'envoi de commandes reellement appelees (assertions).
   final List<String> commandesEnvoyees = <String>[];
 
   @override
@@ -53,15 +44,14 @@ class _FakeApiClient implements ApiClient {
         <String, dynamic>{'member': <dynamic>[], 'totalItems': 0},
       );
     }
-    // `/api/sensors` n'est pas appele : les capteurs sont embarques.
     return const ReponseApi(404, null);
   }
 
   @override
   Future<ReponseApi> post(String path, Map<String, dynamic> corps) async {
     if (path == '/api/login') {
-      final bool valide = corps['email'] == _email &&
-          corps['password'] == _motDePasse;
+      final bool valide =
+          corps['email'] == _email && corps['password'] == _motDePasse;
       return valide
           ? ReponseApi(200, <String, dynamic>{'token': _jeton()})
           : const ReponseApi(401, null);
@@ -88,7 +78,6 @@ class _FakeApiClient implements ApiClient {
   @override
   void dispose() {}
 
-  /// JWT factice dont le payload decode contient `username` / `id`.
   static String _jeton() {
     final String payload = base64Url.encode(
       utf8.encode('{"username":"amel@example.com","id":1}'),
@@ -96,7 +85,6 @@ class _FakeApiClient implements ApiClient {
     return 'header.$payload.signature';
   }
 
-  /// Trois serres : A et B actives, C inactive (2 actifs sur 3).
   static Map<String, dynamic> _appareils() => <String, dynamic>{
         '@context': <String, dynamic>{
           '@vocab': 'https://smart-greenhouse-api-em2b.onrender.com/api/',
@@ -116,7 +104,7 @@ class _FakeApiClient implements ApiClient {
               <String, dynamic>{
                 'id': 4,
                 'type': 'soil_moisture',
-                'unit': '%'
+                'unit': '%',
               },
             ],
           },
@@ -144,7 +132,6 @@ class _FakeApiClient implements ApiClient {
         'totalItems': 3,
       };
 
-  /// 12 mesures de temperature pour la Serre A (historique + dashboard).
   static List<dynamic> _mesuresDe(int deviceId) {
     if (deviceId != 1) return <dynamic>[];
     final DateTime base = DateTime.now().toUtc();
@@ -167,8 +154,6 @@ const String _email = 'amel@example.com';
 const String _motDePasse = 'serre2026';
 
 Future<void> _pump(WidgetTester tester, {ApiClient? api}) async {
-  // Ecran volontairement grand : le ListView du Dashboard construit
-  // uniquement les items visibles, on veut tous les voir en test.
   tester.view.physicalSize = const Size(1080, 2400);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
@@ -177,7 +162,6 @@ Future<void> _pump(WidgetTester tester, {ApiClient? api}) async {
   );
 }
 
-/// Connecte l'application jusqu'au Dashboard, donnees de demo chargees.
 Future<void> _connecter(WidgetTester tester, {ApiClient? api}) async {
   await _pump(tester, api: api);
   await tester.enterText(find.byType(TextFormField).first, _email);
@@ -229,7 +213,6 @@ void main() {
     expect(find.text('Serre A'), findsWidgets);
     expect(find.text('Serre B'), findsWidgets);
     expect(find.text('Serre C'), findsOneWidget);
-    // Badge d'etat de l'API, recupere du squelette initial.
     expect(find.byType(StatusBadge), findsOneWidget);
     expect(find.text('API en ligne'), findsOneWidget);
   });
@@ -238,25 +221,20 @@ void main() {
       (WidgetTester tester) async {
     await _connecter(tester);
 
-    // 3. Liste des appareils.
     await tester.tap(find.text('3 appareil(s)'));
     await tester.pumpAndSettle();
     expect(find.text('Mes appareils'), findsOneWidget);
 
-    // 4. Detail de la Serre A : emplacement et 4 capteurs listes.
     await tester.tap(find.text('Serre A').first);
     await tester.pumpAndSettle();
     expect(find.textContaining('Tunnel 1'), findsWidgets);
     expect(find.text('Capteurs'), findsOneWidget);
 
-    // 5. Ecran du capteur temperature (ListTile pour eviter le
-    //    libelle identique affiche sur le Dashboard).
     await tester.tap(find.widgetWithText(ListTile, 'Température'));
     await tester.pumpAndSettle();
     expect(find.byType(SensorScreen), findsOneWidget);
     expect(find.text('Dernière valeur reçue'), findsOneWidget);
 
-    // 6. Historique : 12 mesures, plus recente en premier.
     await tester.tap(find.text('Voir l’historique'));
     await tester.pumpAndSettle();
     expect(find.byType(MeasurementScreen), findsOneWidget);
@@ -275,9 +253,6 @@ void main() {
     await tester.tap(find.text('Arroser maintenant'));
     await tester.pumpAndSettle();
 
-    // POST reel vers l'API : la commande creee reste "pending" tant
-    // que l'ESP32 ne l'a pas confirmee (aucune fausse confirmation
-    // simulee : c'est le firmware qui pilote le cycle de vie).
     expect(api.commandesEnvoyees, contains('/api/devices/1/commands'));
     expect(find.text('En attente de l’ESP32…'), findsOneWidget);
     expect(find.text('Exécutée'), findsNothing);
@@ -310,7 +285,6 @@ void main() {
     expect(s.toJson()['type'], 'light');
   });
 
-  // Tests sans widget : client factice injecte, aucun appel reseau.
   test('DevicesProvider expose les compteurs du Dashboard', () async {
     final _FakeApiClient api = _FakeApiClient();
     final DevicesProvider provider = DevicesProvider(api: api);

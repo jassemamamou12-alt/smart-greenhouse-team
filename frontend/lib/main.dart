@@ -16,14 +16,9 @@ void main() {
 
 /// Point d'entree de l'application Smart Greenhouse.
 ///
-/// Une seule instance de chaque provider est creee ici, en haut de
-/// l'arbre : elle est partagee par tous les ecrans qui en ont besoin.
-///
-/// L'ApiClient est cree UNE fois (StatefulWidget) puis partage par
-/// l'AuthProvider, le DevicesProvider et le Badge d'etat : le jeton
-/// pose au login est donc visible de partout, et un seul `http.Client`
-/// porte toutes les requetes. Un client factice peut etre injecte
-/// dans les tests via [apiClient].
+/// L'ApiClient est cree UNE fois puis partage par l'AuthProvider,
+/// le DevicesProvider et le badge d'etat : le jeton JWT pose au login
+/// est donc disponible partout.
 class SmartGreenhouseApp extends StatefulWidget {
   const SmartGreenhouseApp({super.key, this.apiClient});
 
@@ -34,12 +29,13 @@ class SmartGreenhouseApp extends StatefulWidget {
 }
 
 class _SmartGreenhouseAppState extends State<SmartGreenhouseApp> {
-  /// Instance unique : `late final` pour ne jamais en recréer.
   late final ApiClient _client = widget.apiClient ?? ApiClient();
 
   @override
   void dispose() {
-    _client.dispose();
+    if (widget.apiClient == null) {
+      _client.dispose();
+    }
     super.dispose();
   }
 
@@ -58,10 +54,7 @@ class _SmartGreenhouseAppState extends State<SmartGreenhouseApp> {
       child: MaterialApp(
         title: 'Smart Greenhouse',
         debugShowCheckedModeBanner: false,
-        // Theme unique : les 7 ecrans partagent la meme identite.
         theme: AppTheme.claire(),
-        // Ecran affiche au demarrage : tant que personne n'est connecte,
-        // on reste sur la connexion.
         initialRoute: '/login',
         routes: <String, WidgetBuilder>{
           '/login': (_) => const LoginScreen(),

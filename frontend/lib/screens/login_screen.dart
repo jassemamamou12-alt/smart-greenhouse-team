@@ -144,20 +144,23 @@ class _LoginScreenState extends State<LoginScreen> {
                     children: <Widget>[
                       // Badge logo + identite
                       Container(
-                        padding: const EdgeInsets.all(15),
+                        padding: const EdgeInsets.all(4),
                         decoration: BoxDecoration(
                           color: Colors.white.withAlpha(32),
                           shape: BoxShape.circle,
                           border: Border.all(
-                            color: Colors.white.withAlpha(95),
-                            width: 1.5,
+                            color: Palette.menthe.withAlpha(140),
+                            width: 1.8,
                           ),
-                          boxShadow: ombreGlow(Palette.menthe, alpha: 45, flou: 20),
+                          boxShadow: ombreGlow(Palette.menthe, alpha: 65, flou: 24),
                         ),
-                        child: const Icon(
-                          Icons.eco_rounded,
-                          size: 42,
-                          color: Colors.white,
+                        child: ClipOval(
+                          child: Image.asset(
+                            'assets/logo.png',
+                            width: 72,
+                            height: 72,
+                            fit: BoxFit.cover,
+                          ),
                         ),
                       ),
                       const SizedBox(height: 14),
