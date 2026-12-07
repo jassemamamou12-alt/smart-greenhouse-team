@@ -1,6 +1,6 @@
 # Smart Greenhouse — Plan de sauvegarde et de migration PostgreSQL
 
-> **Statut au 06/12/2026** — document vivant, mis à jour à chaque étape franchie.
+> **Statut au 07/12/2026** — document vivant, mis à jour à chaque étape franchie.
 > **Aucun résultat de ce document n'est théorique** : tout ce qui est marqué
 > « ✅ fait » a été réellement exécuté et sa sortie conservée.
 
@@ -45,9 +45,9 @@ migrer avant l'expiration — sans jamais risquer la base de production.
 | **1** | Audit de l'existant | 05–06/12 | ✅ **FAIT** |
 | **2** | Comparaison Render ↔ restauration locale | 05–06/12 | ✅ **FAIT** |
 | **3** | Vérification des séquences | 05–06/12 | ✅ **FAIT** — aucune correction nécessaire |
-| **4** | Chiffrement GPG du dump du 05/12 15:06 | 06/12 | 🟡 **script prêt**, en attente de la saisie de la phrase secrète |
-| **5** | Système de sauvegarde reproductible | **07/12** | 🟡 **script prêt**, non exécuté |
-| **6** | Test de restauration complet | **14/12** | 🟡 **script prêt + SQL validé**, exécution le 14/12 |
+| **4** | Chiffrement GPG des dumps **15:06** et **2010** | 07/12 | 🟡 **script prêt**, en attente de la saisie de la phrase secrète |
+| **5** | Système de sauvegarde reproductible | **07/12** | ✅ **FAIT** — dump 20:10, 34 172 o, exit 0, SHA-256 vérifié |
+| **6** | Test de restauration complet | **14/12** | ✅ **FAIT le 07/12** — exécution **avancée de 7 jours**, validation réussie |
 | **7** | Comparatif hébergeurs + choix | **avant 18/12** | ✅ **FAIT** — proposition faite, validation en attente |
 | **8** | Procédure de migration | 15–18/12 | ✅ **DOCUMENTÉE** (`POSTGRESQL_MIGRATION_GUIDE.md`) |
 | **9** | Documentation finale | avant 18/12 | ✅ **4 guides créés** |
@@ -68,7 +68,7 @@ migrer avant l'expiration — sans jamais risquer la base de production.
 | Dump 05/12 15:06 (18 253 o) | idem | ✅ + `.sha256` — **`.gpg` absent** |
 | SHA-256 du 15:06 | recalculé | ✅ `df026c1d…f623f` — identique au fichier `.sha256` |
 | Conteneur `greenhouse-restore-test` | port 5433, `postgres:18-alpine` | ✅ PostgreSQL **18.7**, données intactes |
-| Plan de migration | `Desktop\smart-greenhouse-antigravity\docs\POSTGRESQL_BACKUP_MIGRATION_PLAN.md` (38 017 o) | ⚠️ **hors du dépôt** |
+| Plan de migration | `Desktop\smart-greenhouse-antigravity\docs\POSTGRESQL_BACKUP_MIGRATION_PLAN.md` (38 017 o) | ✅ **désormais versionné ici** — PR #29 |
 | Dossier de mission | `Desktop\bdd-expiry-mission\` | ✅ livrables déposés (`docs/`, `scripts/`) — désormais versionnés ici |
 | Ancien script | `Desktop\smart-greenhouse-backups\backup-db.ps1` | ⚠️ **supprime automatiquement les vieux dumps** — à ne pas utiliser tel quel |
 | Identifiants en clair | `Desktop\smart-greenhouse-backups\db-credentials.json`, `jwt-keys\*.pem` | ⚠️ **risque** |
@@ -160,6 +160,55 @@ PHP/Neon échoue ou si l'on veut le zéro-risque.
 `server_version: '16'` → Doctrine **n'interroge jamais le serveur**.
 Réglage valable contre toute version ≥ 16 : **aucune modification de code.**
 
+### 4.5 Étape 5 — Première sauvegarde reproductible ✅ (07/12/2026)
+
+Exécution réelle de `scripts/backup-db.ps1` à 20:10 UTC.
+
+| Contrôle | Résultat |
+|---|---|
+| Fichier | `smart-greenhouse-db_20261207-2010_utc.dump` — **34 172 octets** |
+| Code retour | **exit 0** |
+| SHA-256 | `a3408e75…ac79` — **identique** au fichier `.sha256` produit à chaud |
+| `pg_restore --list` | exit 0 — **48 entrées TOC**, `pg_dump 18.7` |
+| Contenu | **6 tables** + **5 `SEQUENCE SET`** |
+| Journal | `Fin de sauvegarde - OK` |
+| Dumps existants | **aucun supprimé ni modifié** |
+
+**Bug trouvé puis corrigé au passage** (PR #30) : PowerShell 5.1 ajoute un CR
+en fin de ligne lors d'un pipe vers un programme natif → `sslmode=require\r`
+→ *invalid sslmode value*. Correctif = écriture des octets bruts par
+`ProcessStartInfo` avec un **LF seul**. Vérifié par la suite : la commande
+ci-dessus est sortie de ce correctif.
+
+### 4.6 Étape 6 — Test de restauration complet ✅ (07/12/2026, avancé)
+
+Exécution réelle de `scripts/etape6-restauration.ps1` sur le dump 20:10,
+**7 jours avant l'échéance du 14/12**. **Aucune touche à la production.**
+
+| Contrôle | Résultat |
+|---|---|
+| Conteneur | `greenhouse-restore-1412` (PostgreSQL **18.7**, port **5434**) — séparé de `greenhouse-restore-test` |
+| SHA-256 avant / après | `a3408e75…ac79` **des deux côtés** — le dump n'a pas bougé |
+| `pg_restore` | **exit 0** |
+| Tables restaurées | 6 — `users`, `devices`, `sensors`, `measurements`, `commands`, `doctrine_migration_versions` |
+| Migrations | 3 — mêmes versions et horodatages que la production |
+| Contraintes / index | 42 (3 c · 5 f · 28 n · 6 p) / **15** |
+| Lignes | users 1 · devices 3 · sensors 12 · **measurements 2 476** · commands 2 |
+| Intervalles d'ID | `users 1..1` · `devices 1..3` · `sensors 1..12` · `measurements 1..2476` — **aucun trou** |
+| Dernière mesure | `2026-12-07 18:52:21` |
+| Relations orphelines | **0 / 0 / 0** |
+| Séquences | `measurements 2477 (is_called=f)` → prochain INSERT = **2477**, soit `MAX(id)+1` — **cohérent, aucun `setval()` nécessaire** |
+| Requêtes de validation | **exit 0**, en `SET default_transaction_read_only = on` |
+| Rapport | `RAPPORT_RESTORE_1412.md` — **STATUT : VALIDATION REUSSIE** |
+
+**Deux bugs corrigés pendant l'exécution** (PR #30) :
+
+1. **BOM UTF-8 absent** des scripts → PowerShell 5.1 les lisait en CP1252, le
+   tiret cadratin devenait un guillemet intelligent et cassait le parsing
+   (`CommandNotFoundException : "exit=$LASTEXITCODE"`).
+2. **`PGPASSWORD` absent** → `pg_restore` ouvrait un prompt `Password:` sur
+   stderr, transformé en erreur fatale par `$ErrorActionPreference = 'Stop'`.
+
 ---
 
 ## 5. Calendrier
@@ -167,10 +216,11 @@ Réglage valable contre toute version ≥ 16 : **aucune modification de code.**
 | Date | Action | Statut |
 |---|---|---|
 | 05–06/12 | Audit + comparaison + séquences | ✅ fait |
-| **07/12** | **1ʳᵉ sauvegarde reproductible** (`backup-db.ps1`) | ⬜ script prêt |
+| **07/12** | **1ʳᵉ sauvegarde reproductible** (`backup-db.ps1`) | ✅ **fait** — 34 172 o, exit 0 |
+| **07/12** | **Test de restauration complet** (`etape6-restauration.ps1`) | ✅ **fait — avancé de 7 jours** |
 | 08–13/12 | Vérification quotidienne des sauvegardes, préparation migration | ⬜ |
-| **14/12** | **Test de restauration complet** (`etape6-restauration.ps1`) | ⬜ script prêt |
-| **avant 18/12** | **Décision définitive sur l'hébergeur** | ⬜ proposition faite |
+| ~~14/12~~ | ~~Test de restauration complet~~ | ✅ **désormais inutile** — réalisé le 07/12 |
+| **avant 18/12** | **Décision définitive sur l'hébergeur** | ⬜ **décision de l'utilisateur** |
 | 15–18/12 | Migration + validation | ⬜ procédure documentée |
 | **21/12** | **Expiration Render** | ⏰ |
 | après la démo | Amélioration de `GET /` (PR normale) | ⬜ reportée |
@@ -181,14 +231,16 @@ Réglage valable contre toute version ≥ 16 : **aucune modification de code.**
 
 | # | Risque | Gravité | Atténuation |
 |---|---|---|---|
-| 1 | **Aucune sauvegarde fiable avant le 07/12** | 🔴 | script prêt, à lancer le 07/12 |
-| 2 | Dump 15:06 **non chiffré** | 🔴 | Étape 4 prête |
-| 3 | Plan de migration **hors du dépôt** | 🟠 | présent ici, à remonter en PR |
-| 4 | `db-credentials.json` + `jwt-keys\*.pem` **en clair** | 🟠 | à déplacer / supprimer après validation |
+| 1 | ~~Aucune sauvegarde fiable avant le 07/12~~ | ~~🔴~~ | ✅ **résolu le 07/12** — dump 20:10 validé (exit 0, SHA-256, 48 TOC) |
+| 2 | Dumps **15:06** et **2010** non chiffrés | 🔴 | **Étape 4 prête** — en attente de la phrase secrète |
+| 3 | ~~Plan de migration hors du dépôt~~ | ~~🟠~~ | ✅ **résolu** — les 4 guides sont versionnés (PR #29) |
+| 4 | `db-credentials.json` + `jwt-keys\*.pem` **en clair** | 🟠 | à déplacer / supprimer **après validation** |
 | 5 | Ancien `backup-db.ps1` **supprime des dumps** | 🔴 | **ne pas l'utiliser** — remplacé |
 | 6 | Flux live : la base grossit en continu | 🟡 | dumps horodatés, pas de taille figée |
 | 7 | `pg_dump` 16 local incompatible avec le serveur 18.7 | 🟡 | toujours via `postgres:18-alpine` |
 | 8 | SNI exigé par Neon | 🟡 | à valider avec PHP/pdo_pgsql avant de trancher |
+| 9 | Dump fantôme `…2001…dump.INCOMPLET` (0 o) | 🟡 | **laisser tel quel** recommandé — aucun impact, aucun dump détruit |
+| 10 | PR #30 en attente d'**approbation** (1 minimum) | 🟡 | CI verte 4/4, revues demandées à `Anwerbr`, `youssefhml`, `troudi123` |
 
 ---
 
