@@ -1,4 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- OBLIGATOIRE en release : la variante debug l'ajoute seule, mais pas
+         le build release. Sans elle, l'APK ne peut AUCUNE requete reseau
+         (l'API Render reste injoignable) alors que le code Dart est correct. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+
     <application
         android:label="smart_greenhouse"
         android:name="${applicationName}"
