@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   ETAPE 4 — Chiffrement GPG AES256 des dumps Smart Greenhouse + verification.
 
