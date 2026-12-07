@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Greenhouse — Plan de sauvegarde et de migration PostgreSQL</title>
+<style>
+:root { color-scheme: light; }
+* { box-sizing: border-box; }
+body {
+  font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  font-size: 14px; line-height: 1.62; color: #1c2733;
+  margin: 0; padding: 46px 56px 70px; background: #fff;
+}
+.bandeau {
+  border-left: 6px solid #1f8a5f; background: #f2f8f5;
+  padding: 16px 22px; margin: 0 0 30px; border-radius: 0 8px 8px 0;
+}
+.bandeau h1 { margin: 0 0 4px; font-size: 25px; color: #14624a; letter-spacing: -.3px; }
+.bandeau p { margin: 0; font-size: 12.5px; color: #4d6459; }
+h2 {
+  font-size: 19px; color: #14624a; margin: 34px 0 12px;
+  padding-bottom: 7px; border-bottom: 2px solid #dcebe4;
+  page-break-after: avoid;
+}
+h3 { font-size: 15.5px; color: #264653; margin: 24px 0 9px; page-break-after: avoid; }
+h4 { font-size: 14px; color: #264653; margin: 18px 0 7px; }
+p { margin: 9px 0; }
+a { color: #1f6feb; text-decoration: none; }
+a:hover { text-decoration: underline; }
+strong { color: #10382a; }
+code {
+  font-family: "Cascadia Mono", Consolas, "Courier New", monospace;
+  font-size: 12.4px; background: #f1f4f6; color: #b0295b;
+  padding: 1.5px 5px; border-radius: 4px; word-break: break-word;
+}
+pre {
+  background: #0f1b24; color: #e6edf3; padding: 15px 17px;
+  border-radius: 9px; overflow-x: auto; font-size: 12.3px;
+  line-height: 1.5; page-break-inside: avoid;
+}
+pre code { background: none; color: inherit; padding: 0; }
+blockquote {
+  margin: 15px 0; padding: 11px 17px; background: #fff8e6;
+  border-left: 4px solid #e8b93b; border-radius: 0 7px 7px 0;
+  color: #5c4a12; page-break-inside: avoid;
+}
+blockquote p { margin: 5px 0; }
+table {
+  border-collapse: collapse; width: 100%; margin: 15px 0;
+  font-size: 12.7px; page-break-inside: avoid;
+}
+th {
+  background: #1f8a5f; color: #fff; text-align: left;
+  padding: 8px 11px; font-weight: 600;
+}
+td { border-bottom: 1px solid #e3e9ec; padding: 7px 11px; vertical-align: top; }
+tbody tr:nth-child(even) { background: #f7faf9; }
+ul, ol { margin: 9px 0; padding-left: 25px; }
+li { margin: 4px 0; }
+hr { border: 0; border-top: 1px solid #e3e9ec; margin: 30px 0; }
+.pied {
+  margin-top: 42px; padding-top: 13px; border-top: 2px solid #dcebe4;
+  font-size: 11.5px; color: #7a8b84;
+}
+@media print {
+  body { padding: 0; font-size: 11.6px; }
+  h2 { page-break-after: avoid; }
+  a { color: #1c2733; }
+}
+</style>
+</head>
+<body>
+<div class="bandeau"><h1>Smart Greenhouse — Plan de sauvegarde et de migration PostgreSQL</h1><p>Smart Greenhouse &middot; documentation PostgreSQL &middot; généré le 07/12/2026</p></div>
+<h1>Smart Greenhouse — Plan de sauvegarde et de migration PostgreSQL</h1>
+<blockquote>
+<p><strong>Statut au 07/12/2026</strong> — document vivant, mis à jour à chaque étape franchie.
+<strong>Aucun résultat de ce document n&#39;est théorique</strong> : tout ce qui est marqué
+« ✅ fait » a été réellement exécuté et sa sortie conservée.</p>
+</blockquote>
+<hr>
+<h2>1. Contexte</h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Projet</td>
+<td>Smart Greenhouse</td>
+</tr>
+<tr>
+<td>Backend</td>
+<td>Symfony 7.4 / PHP 8.4</td>
+</tr>
+<tr>
+<td>Frontend</td>
+<td>Flutter Web + APK Android</td>
+</tr>
+<tr>
+<td>Base</td>
+<td><strong>PostgreSQL 18.7</strong> sur Render (Frankfurt)</td>
+</tr>
+<tr>
+<td>⏰ <strong>Expiration Render</strong></td>
+<td><strong>21 décembre 2026</strong></td>
+</tr>
+<tr>
+<td>Dépôt</td>
+<td><code>jassemamamou12-alt/smart-greenhouse-team</code></td>
+</tr>
+<tr>
+<td>Volume actuel</td>
+<td>2 232 mesures ≈ <strong>20 Ko</strong> de dump · ~110 o/mesure</td>
+</tr>
+<tr>
+<td>Projection au 21/12</td>
+<td>~35 000 mesures/jour ≈ <strong>3,8 Mo/jour</strong> ≈ <strong>60 Mo</strong></td>
+</tr>
+</tbody></table>
+<p><strong>Objectif</strong> : ne perdre aucune donnée, disposer d&#39;une restauration prouvée, et
+migrer avant l&#39;expiration — sans jamais risquer la base de production.</p>
+<hr>
+<h2>2. Règles absolues</h2>
+<ol>
+<li>Jamais d&#39;affichage de <code>.source_url</code>, de mot de passe, de DSN, de JWT, de <code>test-db.php</code>, de <code>.pem</code>.</li>
+<li>Jamais de modification des données de production sans autorisation explicite.</li>
+<li><strong>Jamais de suppression de dump.</strong></li>
+<li>Jamais de <code>setval()</code> sur les séquences de production sans autorisation.</li>
+<li>Jamais de <code>DATABASE_URL</code> modifiée sans autorisation.</li>
+<li>Jamais de ressource payante créée sans autorisation.</li>
+<li>Jamais de commande destructive lancée sans autorisation.</li>
+<li>Aucune autorisation n&#39;est permanente : chaque opération sensible est présentée puis exécutée.</li>
+<li><strong>Ne jamais confondre préparation et exécution.</strong></li>
+</ol>
+<hr>
+<h2>3. État d&#39;avancement</h2>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Étape</th>
+<th>Échéance</th>
+<th>Statut</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>1</strong></td>
+<td>Audit de l&#39;existant</td>
+<td>05–06/12</td>
+<td>✅ <strong>FAIT</strong></td>
+</tr>
+<tr>
+<td><strong>2</strong></td>
+<td>Comparaison Render ↔ restauration locale</td>
+<td>05–06/12</td>
+<td>✅ <strong>FAIT</strong></td>
+</tr>
+<tr>
+<td><strong>3</strong></td>
+<td>Vérification des séquences</td>
+<td>05–06/12</td>
+<td>✅ <strong>FAIT</strong> — aucune correction nécessaire</td>
+</tr>
+<tr>
+<td><strong>4</strong></td>
+<td>Chiffrement GPG des dumps <strong>15:06</strong> et <strong>2010</strong></td>
+<td>07/12</td>
+<td>🟡 <strong>script prêt</strong>, en attente de la saisie de la phrase secrète</td>
+</tr>
+<tr>
+<td><strong>5</strong></td>
+<td>Système de sauvegarde reproductible</td>
+<td><strong>07/12</strong></td>
+<td>✅ <strong>FAIT</strong> — dump 20:10, 34 172 o, exit 0, SHA-256 vérifié</td>
+</tr>
+<tr>
+<td><strong>6</strong></td>
+<td>Test de restauration complet</td>
+<td><strong>14/12</strong></td>
+<td>✅ <strong>FAIT le 07/12</strong> — exécution <strong>avancée de 7 jours</strong>, validation réussie</td>
+</tr>
+<tr>
+<td><strong>7</strong></td>
+<td>Comparatif hébergeurs + choix</td>
+<td><strong>avant 18/12</strong></td>
+<td>✅ <strong>FAIT</strong> — proposition faite, validation en attente</td>
+</tr>
+<tr>
+<td><strong>8</strong></td>
+<td>Procédure de migration</td>
+<td>15–18/12</td>
+<td>✅ <strong>DOCUMENTÉE</strong> (<code>POSTGRESQL_MIGRATION_GUIDE.md</code>)</td>
+</tr>
+<tr>
+<td><strong>9</strong></td>
+<td>Documentation finale</td>
+<td>avant 18/12</td>
+<td>✅ <strong>4 guides créés</strong></td>
+</tr>
+<tr>
+<td><strong>10</strong></td>
+<td>Amélioration de <code>GET /</code></td>
+<td>après la démo</td>
+<td>⬜ <strong>reportée</strong> — via PR normale</td>
+</tr>
+</tbody></table>
+<hr>
+<h2>4. Résultats réellement exécutés</h2>
+<h3>4.1 Étape 1 — Audit</h3>
+<p><strong>Trouvé :</strong></p>
+<table>
+<thead>
+<tr>
+<th>Élément</th>
+<th>Emplacement</th>
+<th>État</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>.source_url</code></td>
+<td><code>C:\Users\jasse\backups\smart-greenhouse\</code></td>
+<td>✅ présent — <strong>jamais affiché</strong></td>
+</tr>
+<tr>
+<td>Dump 05/12 14:41 (17 077 o)</td>
+<td>idem</td>
+<td>✅ + <code>.sha256</code> + <strong><code>.gpg</code> (AES256)</strong></td>
+</tr>
+<tr>
+<td>Dump 05/12 15:06 (18 253 o)</td>
+<td>idem</td>
+<td>✅ + <code>.sha256</code> — <strong><code>.gpg</code> absent</strong></td>
+</tr>
+<tr>
+<td>SHA-256 du 15:06</td>
+<td>recalculé</td>
+<td>✅ <code>df026c1d…f623f</code> — identique au fichier <code>.sha256</code></td>
+</tr>
+<tr>
+<td>Conteneur <code>greenhouse-restore-test</code></td>
+<td>port 5433, <code>postgres:18-alpine</code></td>
+<td>✅ PostgreSQL <strong>18.7</strong>, données intactes</td>
+</tr>
+<tr>
+<td>Plan de migration</td>
+<td><code>Desktop\smart-greenhouse-antigravity\docs\POSTGRESQL_BACKUP_MIGRATION_PLAN.md</code> (38 017 o)</td>
+<td>✅ <strong>désormais versionné ici</strong> — PR #29</td>
+</tr>
+<tr>
+<td>Dossier de mission</td>
+<td><code>Desktop\bdd-expiry-mission\</code></td>
+<td>✅ livrables déposés (<code>docs/</code>, <code>scripts/</code>) — désormais versionnés ici</td>
+</tr>
+<tr>
+<td>Ancien script</td>
+<td><code>Desktop\smart-greenhouse-backups\backup-db.ps1</code></td>
+<td>⚠️ <strong>supprime automatiquement les vieux dumps</strong> — à ne pas utiliser tel quel</td>
+</tr>
+<tr>
+<td>Identifiants en clair</td>
+<td><code>Desktop\smart-greenhouse-backups\db-credentials.json</code>, <code>jwt-keys\*.pem</code></td>
+<td>⚠️ <strong>risque</strong></td>
+</tr>
+</tbody></table>
+<p><strong>Outils :</strong> <code>docker</code> 29.9.3 ✅ · image <code>postgres:18-alpine</code> ✅ · <code>gpg</code> 2.4.9
+(présent mais <strong>hors PATH</strong>, dans <code>C:\Program Files\Git\usr\bin\</code>) ·
+<code>pg_dump</code>/<code>psql</code> <strong>16.15 uniquement</strong> (hors PATH) → <strong>incompatible avec un
+serveur 18.7</strong>, d&#39;où l&#39;usage obligatoire de Docker.</p>
+<h3>4.2 Étape 2 — Comparaison Render ↔ local ✅</h3>
+<p>Exécution <strong>lecture seule</strong> : <code>SET default_transaction_read_only = on</code> +
+<code>PGOPTIONS</code>, confirmé par le serveur des deux côtés, <code>EXIT=0</code>.</p>
+<p><strong>Identique (le schéma est fidèle) :</strong></p>
+<table>
+<thead>
+<tr>
+<th>Élément</th>
+<th>Local</th>
+<th>Render</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Version</td>
+<td>18.7</td>
+<td><strong>18.7</strong></td>
+</tr>
+<tr>
+<td>Tables</td>
+<td>6</td>
+<td><strong>6</strong></td>
+</tr>
+<tr>
+<td>Migrations Doctrine</td>
+<td>3</td>
+<td><strong>3 — mêmes versions, mêmes horodatages, mêmes durées</strong></td>
+</tr>
+<tr>
+<td>Contraintes</td>
+<td>42 (6 PK · 5 FK · 3 CHECK · 28 NOT NULL)</td>
+<td><strong>42 — identiques</strong></td>
+</tr>
+<tr>
+<td>Index</td>
+<td>15</td>
+<td><strong>15 — mêmes noms</strong></td>
+</tr>
+<tr>
+<td>users / devices / sensors / commands</td>
+<td>1 / 3 / 12 / 0</td>
+<td><strong>1 / 3 / 12 / 0</strong></td>
+</tr>
+<tr>
+<td>Relations orphelines</td>
+<td>0 / 5</td>
+<td><strong>0 / 5</strong></td>
+</tr>
+</tbody></table>
+<p><strong>Différent (écarts attendus) :</strong></p>
+<table>
+<thead>
+<tr>
+<th>Élément</th>
+<th>Local (dump 15:06)</th>
+<th>Render</th>
+<th>Cause</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>measurements</code></td>
+<td>120</td>
+<td><strong>2 232</strong></td>
+<td>dump périmé + flux live</td>
+</tr>
+<tr>
+<td><code>measurements.id_max</code></td>
+<td>120</td>
+<td><strong>2 232</strong></td>
+<td>idem</td>
+</tr>
+<tr>
+<td><code>measured_at_max</code></td>
+<td>05/12 14:44:53</td>
+<td>05/12 <strong>19:41:48</strong></td>
+<td>télémétrie en cours</td>
+</tr>
+<tr>
+<td><code>devices.last_seen_at_max</code></td>
+<td>05/12 14:44:53</td>
+<td>05/12 <strong>19:41:48</strong></td>
+<td>l&#39;appareil se déclare vivant</td>
+</tr>
+</tbody></table>
+<blockquote>
+<p><strong>Le seul écart est <code>measurements</code>.</strong> Tout le reste est rigoureusement
+identique. <code>last_seen_at</code> bougeant aussi prouve qu&#39;un client (ESP32 ou
+simulateur) écrit <strong>à la fois</strong> les mesures et le statut de l&#39;appareil.</p>
+</blockquote>
+<h3>4.3 Étape 3 — Séquences ✅</h3>
+<table>
+<thead>
+<tr>
+<th>Séquence</th>
+<th><code>last_value</code></th>
+<th><code>is_called</code></th>
+<th><code>MAX(id)</code></th>
+<th>Diagnostic</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>users_id_seq</code></td>
+<td>2</td>
+<td><code>f</code></td>
+<td>1</td>
+<td>✅ prochain INSERT = 2</td>
+</tr>
+<tr>
+<td><code>devices_id_seq</code></td>
+<td>3</td>
+<td><code>t</code></td>
+<td>3</td>
+<td>✅ prochain = 4</td>
+</tr>
+<tr>
+<td><code>sensors_id_seq</code></td>
+<td>12</td>
+<td><code>t</code></td>
+<td>12</td>
+<td>✅ prochain = 13</td>
+</tr>
+<tr>
+<td><code>measurements_id_seq</code></td>
+<td>120</td>
+<td><code>t</code></td>
+<td>120</td>
+<td>✅ prochain = 121</td>
+</tr>
+<tr>
+<td><code>commands_id_seq</code></td>
+<td>1</td>
+<td><code>f</code></td>
+<td>∅</td>
+<td>✅ prochain = 1</td>
+</tr>
+</tbody></table>
+<p><strong>Aucune incohérence : ni collision, ni trou. Aucun <code>setval()</code> nécessaire.</strong></p>
+<p><strong>Deux pièges constatés :</strong></p>
+<ol>
+<li>Les clés sont <code>GENERATED BY DEFAULT AS IDENTITY</code>, pas <code>serial</code>.</li>
+<li><strong><code>pg_sequences.last_value</code> renvoie <code>NULL</code> quand <code>is_called = false</code></strong>
+(<code>users</code>, <code>commands</code>) alors que la requête directe donne la vraie valeur.
+Ne pas confondre avec une séquence vide.</li>
+</ol>
+<p><strong>Bon signe pour la suite</strong> : le <code>pg_restore --list</code> du dump contient bien des
+entrées <strong><code>SEQUENCE SET</code></strong> pour les 5 séquences → l&#39;état des séquences est
+embarqué dans le dump.</p>
+<h3>4.4 Étape 7 — Comparatif d&#39;hébergement ✅</h3>
+<p>Dimensionnement : <strong>~110 o/mesure</strong>, ~3,8 Mo/jour, <strong>~60 Mo le 21/12</strong>.</p>
+<table>
+<thead>
+<tr>
+<th>Critère</th>
+<th>Render gratuit</th>
+<th>🟢 <strong>Neon</strong></th>
+<th>Supabase</th>
+<th>Aiven</th>
+<th>Render payant</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Coût</td>
+<td>$0 — <strong>expire 21/12</strong></td>
+<td><strong>$0</strong> sans CB</td>
+<td><strong>$0</strong></td>
+<td><strong>$0</strong> sans CB</td>
+<td><strong>~6 $/mois</strong></td>
+</tr>
+<tr>
+<td>Version PG</td>
+<td>18.7</td>
+<td><strong>18.7</strong> ✅</td>
+<td>17/18</td>
+<td>17/18</td>
+<td>18.x</td>
+</tr>
+<tr>
+<td>Stockage</td>
+<td>1 Go</td>
+<td><strong>1 Go/projet</strong></td>
+<td>500 Mo</td>
+<td>1 Go</td>
+<td>1 Go + 0,30 $/Go</td>
+</tr>
+<tr>
+<td>Disponibilité</td>
+<td>coupe le 21/12</td>
+<td><em>scale-to-zero</em> (~1-2 s)</td>
+<td>⚠️ pause après 1 sem. d&#39;inactivité</td>
+<td>VM dédiée</td>
+<td>continue</td>
+</tr>
+<tr>
+<td>Sauvegardes</td>
+<td>❌ aucune</td>
+<td>basiques</td>
+<td>basiques</td>
+<td>✅ incluses</td>
+<td>✅ PITR 3 j</td>
+</tr>
+<tr>
+<td>Connexion depuis Render</td>
+<td>interne</td>
+<td><strong>publique + SSL + SNI</strong></td>
+<td>publique</td>
+<td>publique</td>
+<td><strong>interne</strong></td>
+</tr>
+<tr>
+<td>Région</td>
+<td>Frankfurt</td>
+<td>au choix</td>
+<td>au choix</td>
+<td>⚠️ non choisissable</td>
+<td><strong>Frankfurt</strong></td>
+</tr>
+</tbody></table>
+<p><strong>Proposition : Neon (Free, PostgreSQL 18.7, 1 Go).</strong>
+Justification : même version exacte → aucun risque Doctrine ; aucune carte
+bancaire ; 16× la capacité nécessaire ; migration par le <code>pg_restore</code> déjà
+validé ; seul <code>DATABASE_URL</code> change ; la base survit à Render.</p>
+<p><strong>Plan B : Render Starter (~6 $/mois)</strong> — <code>DATABASE_URL</code> interne inchangée,
+<strong>quasi aucune migration</strong>, PITR 3 jours. À retenir si le test de connexion
+PHP/Neon échoue ou si l&#39;on veut le zéro-risque.</p>
+<blockquote>
+<p>Aucune ressource n&#39;a été créée. <strong>Création soumise à autorisation.</strong></p>
+</blockquote>
+<p><strong>Facteur facilitant</strong> : <code>backend/config/packages/doctrine.yaml:14</code> force
+<code>server_version: &#39;16&#39;</code> → Doctrine <strong>n&#39;interroge jamais le serveur</strong>.
+Réglage valable contre toute version ≥ 16 : <strong>aucune modification de code.</strong></p>
+<h3>4.5 Étape 5 — Première sauvegarde reproductible ✅ (07/12/2026)</h3>
+<p>Exécution réelle de <code>scripts/backup-db.ps1</code> à 20:10 UTC.</p>
+<table>
+<thead>
+<tr>
+<th>Contrôle</th>
+<th>Résultat</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Fichier</td>
+<td><code>smart-greenhouse-db_20261207-2010_utc.dump</code> — <strong>34 172 octets</strong></td>
+</tr>
+<tr>
+<td>Code retour</td>
+<td><strong>exit 0</strong></td>
+</tr>
+<tr>
+<td>SHA-256</td>
+<td><code>a3408e75…ac79</code> — <strong>identique</strong> au fichier <code>.sha256</code> produit à chaud</td>
+</tr>
+<tr>
+<td><code>pg_restore --list</code></td>
+<td>exit 0 — <strong>48 entrées TOC</strong>, <code>pg_dump 18.7</code></td>
+</tr>
+<tr>
+<td>Contenu</td>
+<td><strong>6 tables</strong> + <strong>5 <code>SEQUENCE SET</code></strong></td>
+</tr>
+<tr>
+<td>Journal</td>
+<td><code>Fin de sauvegarde - OK</code></td>
+</tr>
+<tr>
+<td>Dumps existants</td>
+<td><strong>aucun supprimé ni modifié</strong></td>
+</tr>
+</tbody></table>
+<p><strong>Bug trouvé puis corrigé au passage</strong> (PR #30) : PowerShell 5.1 ajoute un CR
+en fin de ligne lors d&#39;un pipe vers un programme natif → <code>sslmode=require\r</code>
+→ <em>invalid sslmode value</em>. Correctif = écriture des octets bruts par
+<code>ProcessStartInfo</code> avec un <strong>LF seul</strong>. Vérifié par la suite : la commande
+ci-dessus est sortie de ce correctif.</p>
+<h3>4.6 Étape 6 — Test de restauration complet ✅ (07/12/2026, avancé)</h3>
+<p>Exécution réelle de <code>scripts/etape6-restauration.ps1</code> sur le dump 20:10,
+<strong>7 jours avant l&#39;échéance du 14/12</strong>. <strong>Aucune touche à la production.</strong></p>
+<table>
+<thead>
+<tr>
+<th>Contrôle</th>
+<th>Résultat</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Conteneur</td>
+<td><code>greenhouse-restore-1412</code> (PostgreSQL <strong>18.7</strong>, port <strong>5434</strong>) — séparé de <code>greenhouse-restore-test</code></td>
+</tr>
+<tr>
+<td>SHA-256 avant / après</td>
+<td><code>a3408e75…ac79</code> <strong>des deux côtés</strong> — le dump n&#39;a pas bougé</td>
+</tr>
+<tr>
+<td><code>pg_restore</code></td>
+<td><strong>exit 0</strong></td>
+</tr>
+<tr>
+<td>Tables restaurées</td>
+<td>6 — <code>users</code>, <code>devices</code>, <code>sensors</code>, <code>measurements</code>, <code>commands</code>, <code>doctrine_migration_versions</code></td>
+</tr>
+<tr>
+<td>Migrations</td>
+<td>3 — mêmes versions et horodatages que la production</td>
+</tr>
+<tr>
+<td>Contraintes / index</td>
+<td>42 (3 c · 5 f · 28 n · 6 p) / <strong>15</strong></td>
+</tr>
+<tr>
+<td>Lignes</td>
+<td>users 1 · devices 3 · sensors 12 · <strong>measurements 2 476</strong> · commands 2</td>
+</tr>
+<tr>
+<td>Intervalles d&#39;ID</td>
+<td><code>users 1..1</code> · <code>devices 1..3</code> · <code>sensors 1..12</code> · <code>measurements 1..2476</code> — <strong>aucun trou</strong></td>
+</tr>
+<tr>
+<td>Dernière mesure</td>
+<td><code>2026-12-07 18:52:21</code></td>
+</tr>
+<tr>
+<td>Relations orphelines</td>
+<td><strong>0 / 0 / 0</strong></td>
+</tr>
+<tr>
+<td>Séquences</td>
+<td><code>measurements 2477 (is_called=f)</code> → prochain INSERT = <strong>2477</strong>, soit <code>MAX(id)+1</code> — <strong>cohérent, aucun <code>setval()</code> nécessaire</strong></td>
+</tr>
+<tr>
+<td>Requêtes de validation</td>
+<td><strong>exit 0</strong>, en <code>SET default_transaction_read_only = on</code></td>
+</tr>
+<tr>
+<td>Rapport</td>
+<td><code>RAPPORT_RESTORE_1412.md</code> — <strong>STATUT : VALIDATION REUSSIE</strong></td>
+</tr>
+</tbody></table>
+<p><strong>Deux bugs corrigés pendant l&#39;exécution</strong> (PR #30) :</p>
+<ol>
+<li><strong>BOM UTF-8 absent</strong> des scripts → PowerShell 5.1 les lisait en CP1252, le
+tiret cadratin devenait un guillemet intelligent et cassait le parsing
+(<code>CommandNotFoundException : &quot;exit=$LASTEXITCODE&quot;</code>).</li>
+<li><strong><code>PGPASSWORD</code> absent</strong> → <code>pg_restore</code> ouvrait un prompt <code>Password:</code> sur
+stderr, transformé en erreur fatale par <code>$ErrorActionPreference = &#39;Stop&#39;</code>.</li>
+</ol>
+<hr>
+<h2>5. Calendrier</h2>
+<table>
+<thead>
+<tr>
+<th>Date</th>
+<th>Action</th>
+<th>Statut</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>05–06/12</td>
+<td>Audit + comparaison + séquences</td>
+<td>✅ fait</td>
+</tr>
+<tr>
+<td><strong>07/12</strong></td>
+<td><strong>1ʳᵉ sauvegarde reproductible</strong> (<code>backup-db.ps1</code>)</td>
+<td>✅ <strong>fait</strong> — 34 172 o, exit 0</td>
+</tr>
+<tr>
+<td><strong>07/12</strong></td>
+<td><strong>Test de restauration complet</strong> (<code>etape6-restauration.ps1</code>)</td>
+<td>✅ <strong>fait — avancé de 7 jours</strong></td>
+</tr>
+<tr>
+<td>08–13/12</td>
+<td>Vérification quotidienne des sauvegardes, préparation migration</td>
+<td>⬜</td>
+</tr>
+<tr>
+<td><del>14/12</del></td>
+<td><del>Test de restauration complet</del></td>
+<td>✅ <strong>désormais inutile</strong> — réalisé le 07/12</td>
+</tr>
+<tr>
+<td><strong>avant 18/12</strong></td>
+<td><strong>Décision définitive sur l&#39;hébergeur</strong></td>
+<td>⬜ <strong>décision de l&#39;utilisateur</strong></td>
+</tr>
+<tr>
+<td>15–18/12</td>
+<td>Migration + validation</td>
+<td>⬜ procédure documentée</td>
+</tr>
+<tr>
+<td><strong>21/12</strong></td>
+<td><strong>Expiration Render</strong></td>
+<td>⏰</td>
+</tr>
+<tr>
+<td>après la démo</td>
+<td>Amélioration de <code>GET /</code> (PR normale)</td>
+<td>⬜ reportée</td>
+</tr>
+</tbody></table>
+<hr>
+<h2>6. Risques ouverts</h2>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Risque</th>
+<th>Gravité</th>
+<th>Atténuation</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1</td>
+<td><del>Aucune sauvegarde fiable avant le 07/12</del></td>
+<td><del>🔴</del></td>
+<td>✅ <strong>résolu le 07/12</strong> — dump 20:10 validé (exit 0, SHA-256, 48 TOC)</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Dumps <strong>15:06</strong> et <strong>2010</strong> non chiffrés</td>
+<td>🔴</td>
+<td><strong>Étape 4 prête</strong> — en attente de la phrase secrète</td>
+</tr>
+<tr>
+<td>3</td>
+<td><del>Plan de migration hors du dépôt</del></td>
+<td><del>🟠</del></td>
+<td>✅ <strong>résolu</strong> — les 4 guides sont versionnés (PR #29)</td>
+</tr>
+<tr>
+<td>4</td>
+<td><code>db-credentials.json</code> + <code>jwt-keys\*.pem</code> <strong>en clair</strong></td>
+<td>🟠</td>
+<td>à déplacer / supprimer <strong>après validation</strong></td>
+</tr>
+<tr>
+<td>5</td>
+<td>Ancien <code>backup-db.ps1</code> <strong>supprime des dumps</strong></td>
+<td>🔴</td>
+<td><strong>ne pas l&#39;utiliser</strong> — remplacé</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Flux live : la base grossit en continu</td>
+<td>🟡</td>
+<td>dumps horodatés, pas de taille figée</td>
+</tr>
+<tr>
+<td>7</td>
+<td><code>pg_dump</code> 16 local incompatible avec le serveur 18.7</td>
+<td>🟡</td>
+<td>toujours via <code>postgres:18-alpine</code></td>
+</tr>
+<tr>
+<td>8</td>
+<td>SNI exigé par Neon</td>
+<td>🟡</td>
+<td>à valider avec PHP/pdo_pgsql avant de trancher</td>
+</tr>
+<tr>
+<td>9</td>
+<td>Dump fantôme <code>…2001…dump.INCOMPLET</code> (0 o)</td>
+<td>🟡</td>
+<td><strong>laisser tel quel</strong> recommandé — aucun impact, aucun dump détruit</td>
+</tr>
+<tr>
+<td>10</td>
+<td>PR #30 en attente d&#39;<strong>approbation</strong> (1 minimum)</td>
+<td>🟡</td>
+<td>CI verte 4/4, revues demandées à <code>Anwerbr</code>, <code>youssefhml</code>, <code>troudi123</code></td>
+</tr>
+</tbody></table>
+<hr>
+<h2>7. Guides associés</h2>
+<table>
+<thead>
+<tr>
+<th>Document</th>
+<th>Contenu</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><a href="POSTGRESQL_BACKUP_GUIDE.md"><code>POSTGRESQL_BACKUP_GUIDE.md</code></a></td>
+<td>Lancer, vérifier, archiver une sauvegarde</td>
+</tr>
+<tr>
+<td><a href="POSTGRESQL_RESTORE_GUIDE.md"><code>POSTGRESQL_RESTORE_GUIDE.md</code></a></td>
+<td>Restaurer en local, valider, réparer les séquences</td>
+</tr>
+<tr>
+<td><a href="POSTGRESQL_MIGRATION_GUIDE.md"><code>POSTGRESQL_MIGRATION_GUIDE.md</code></a></td>
+<td>Procédure de migration 15→18/12 + retour arrière</td>
+</tr>
+</tbody></table>
+
+<div class="pied">Document généré automatiquement à partir du Markdown source du dépôt <code>docs/</code> — le fichier <code>.md</code> reste la source de vérité.</div>
+</body>
+</html>

@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guide de sauvegarde — Smart Greenhouse (PostgreSQL 18.7 / Render)</title>
+<style>
+:root { color-scheme: light; }
+* { box-sizing: border-box; }
+body {
+  font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  font-size: 14px; line-height: 1.62; color: #1c2733;
+  margin: 0; padding: 46px 56px 70px; background: #fff;
+}
+.bandeau {
+  border-left: 6px solid #1f8a5f; background: #f2f8f5;
+  padding: 16px 22px; margin: 0 0 30px; border-radius: 0 8px 8px 0;
+}
+.bandeau h1 { margin: 0 0 4px; font-size: 25px; color: #14624a; letter-spacing: -.3px; }
+.bandeau p { margin: 0; font-size: 12.5px; color: #4d6459; }
+h2 {
+  font-size: 19px; color: #14624a; margin: 34px 0 12px;
+  padding-bottom: 7px; border-bottom: 2px solid #dcebe4;
+  page-break-after: avoid;
+}
+h3 { font-size: 15.5px; color: #264653; margin: 24px 0 9px; page-break-after: avoid; }
+h4 { font-size: 14px; color: #264653; margin: 18px 0 7px; }
+p { margin: 9px 0; }
+a { color: #1f6feb; text-decoration: none; }
+a:hover { text-decoration: underline; }
+strong { color: #10382a; }
+code {
+  font-family: "Cascadia Mono", Consolas, "Courier New", monospace;
+  font-size: 12.4px; background: #f1f4f6; color: #b0295b;
+  padding: 1.5px 5px; border-radius: 4px; word-break: break-word;
+}
+pre {
+  background: #0f1b24; color: #e6edf3; padding: 15px 17px;
+  border-radius: 9px; overflow-x: auto; font-size: 12.3px;
+  line-height: 1.5; page-break-inside: avoid;
+}
+pre code { background: none; color: inherit; padding: 0; }
+blockquote {
+  margin: 15px 0; padding: 11px 17px; background: #fff8e6;
+  border-left: 4px solid #e8b93b; border-radius: 0 7px 7px 0;
+  color: #5c4a12; page-break-inside: avoid;
+}
+blockquote p { margin: 5px 0; }
+table {
+  border-collapse: collapse; width: 100%; margin: 15px 0;
+  font-size: 12.7px; page-break-inside: avoid;
+}
+th {
+  background: #1f8a5f; color: #fff; text-align: left;
+  padding: 8px 11px; font-weight: 600;
+}
+td { border-bottom: 1px solid #e3e9ec; padding: 7px 11px; vertical-align: top; }
+tbody tr:nth-child(even) { background: #f7faf9; }
+ul, ol { margin: 9px 0; padding-left: 25px; }
+li { margin: 4px 0; }
+hr { border: 0; border-top: 1px solid #e3e9ec; margin: 30px 0; }
+.pied {
+  margin-top: 42px; padding-top: 13px; border-top: 2px solid #dcebe4;
+  font-size: 11.5px; color: #7a8b84;
+}
+@media print {
+  body { padding: 0; font-size: 11.6px; }
+  h2 { page-break-after: avoid; }
+  a { color: #1c2733; }
+}
+</style>
+</head>
+<body>
+<div class="bandeau"><h1>Guide de sauvegarde — Smart Greenhouse (PostgreSQL 18.7 / Render)</h1><p>Smart Greenhouse &middot; documentation PostgreSQL &middot; généré le 07/12/2026</p></div>
+<h1>Guide de sauvegarde — Smart Greenhouse (PostgreSQL 18.7 / Render)</h1>
+<blockquote>
+<p><strong>Fréquence :</strong> 1ʳᵉ sauvegarde le <strong>07/12/2026</strong>, puis <strong>quotidienne</strong>.
+<strong>Rétention :</strong> <strong>aucune suppression automatique.</strong> Le nettoyage se fait à la
+main, uniquement après validation d&#39;une restauration.</p>
+</blockquote>
+<hr>
+<h2>1. Prérequis</h2>
+<table>
+<thead>
+<tr>
+<th>Élément</th>
+<th>Vérification</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Docker Desktop démarré</td>
+<td><code>docker info</code></td>
+</tr>
+<tr>
+<td>Image PostgreSQL 18</td>
+<td><code>docker images postgres</code> → <code>postgres:18-alpine</code></td>
+</tr>
+<tr>
+<td>Fichier de connexion</td>
+<td><code>C:\Users\jasse\backups\smart-greenhouse\.source_url</code></td>
+</tr>
+<tr>
+<td>GPG</td>
+<td><code>C:\Program Files\Git\usr\bin\gpg.exe</code></td>
+</tr>
+<tr>
+<td>Espace disque</td>
+<td>~50 Mo libres suffisent largement</td>
+</tr>
+</tbody></table>
+<blockquote>
+<p>⚠️ <strong>Pourquoi Docker ?</strong> Le <code>pg_dump</code> installé sur la machine est en
+<strong>version 16</strong> et <strong>refuse de se connecter</strong> à un serveur 18.7
+(<code>server version mismatch</code>). Seule l&#39;image <code>postgres:18-alpine</code> convient.</p>
+</blockquote>
+<hr>
+<h2>2. Lancer une sauvegarde</h2>
+<pre><code class="language-powershell">powershell -ExecutionPolicy Bypass -File &quot;.\scripts\backup-db.ps1&quot;
+</code></pre>
+<blockquote>
+<p>Exécuté depuis la racine du dépôt <code>smart-greenhouse-team</code>.</p>
+</blockquote>
+<p>Le script vous demande <strong>une phrase secrète GPG</strong> (saisie masquée, jamais
+stockée, jamais affichée).</p>
+<h3>Options</h3>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Effet</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>-SansChiffrement</code></td>
+<td>saute l&#39;étape GPG — <strong>uniquement pour tester la chaîne</strong></td>
+</tr>
+<tr>
+<td><code>-Dossier &lt;chemin&gt;</code></td>
+<td>autre dossier de destination</td>
+</tr>
+</tbody></table>
+<hr>
+<h2>3. Ce que fait le script (les 10 points exigés)</h2>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Exigence</th>
+<th>Mise en œuvre</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1</td>
+<td>Lire la connexion depuis <code>.source_url</code></td>
+<td>chargé en <code>SecureString</code>, <strong>jamais affiché</strong></td>
+</tr>
+<tr>
+<td>2</td>
+<td><code>pg_dump</code> avec PostgreSQL 18</td>
+<td>image <code>postgres:18-alpine</code></td>
+</tr>
+<tr>
+<td>3</td>
+<td>SSL</td>
+<td><code>sslmode=require</code> forcé (ajouté si absent)</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Nom horodaté en <strong>UTC</strong></td>
+<td><code>smart-greenhouse-db_AAAAMMJJ-HHMM_utc.dump</code></td>
+</tr>
+<tr>
+<td>5</td>
+<td>Vérification <code>pg_restore --list</code></td>
+<td>même image + contrôle des 5 objets obligatoires</td>
+</tr>
+<tr>
+<td>6</td>
+<td>SHA-256</td>
+<td>fichier <code>.sha256</code>, format <code>&lt;hash&gt;  &lt;nom&gt;</code></td>
+</tr>
+<tr>
+<td>7</td>
+<td>Chiffrement GPG</td>
+<td><strong>AES256</strong>, phrase par <strong>stdin du processus</strong></td>
+</tr>
+<tr>
+<td>8</td>
+<td>Vérification du déchiffrement</td>
+<td>déchiffrement vers un temporaire, SHA-256 comparé, temporaire effacé</td>
+</tr>
+<tr>
+<td>9</td>
+<td>Journal</td>
+<td><code>backup.log</code></td>
+</tr>
+<tr>
+<td>10</td>
+<td>Aucun secret</td>
+<td>URL transmise <strong>par stdin du conteneur</strong> — ni dans la sortie, ni dans la ligne de commande</td>
+</tr>
+</tbody></table>
+<h3>Sécurités intégrées</h3>
+<ul>
+<li><strong>Aucune suppression de dump</strong>, jamais. Un dump incomplet est <strong>renommé</strong>
+<code>…​.dump.INCOMPLET</code>, pas effacé.</li>
+<li>Refuse d&#39;écraser un fichier existant.</li>
+<li>Refuse un dump de moins de 1 Ko.</li>
+<li>Quitte en erreur si les objets attendus sont absents de l&#39;archive.</li>
+</ul>
+<hr>
+<h2>4. Sortie attendue</h2>
+<pre><code>=== SAUVEGARDE Smart Greenhouse ===
+[1/6] pg_dump (image postgres:18-alpine) ...
+[2/6] pg_restore --list ...
+[3/6] SHA-256 ...
+[4/6] Chiffrement GPG (AES256) ...
+[5/6] Verification du dechiffrement ...
+[6/6] Bilan ...
+=== Fichiers produits ===
+Name                                  Octets  LastWriteTime
+----                                  ------  -------------
+smart-greenhouse-db_20261207-0900_utc.dump      19xxx   ...
+smart-greenhouse-db_20261207-0900_utc.dump.gpg   4xxx   ...
+smart-greenhouse-db_20261207-0900_utc.dump.sha256  110   ...
+SHA-256 : &lt;hash&gt;
+</code></pre>
+<hr>
+<h2>5. Vérification manuelle (à faire après chaque sauvegarde)</h2>
+<pre><code class="language-powershell">$d = &#39;C:\Users\jasse\backups\smart-greenhouse&#39;
+
+# 1. Le .sha256 correspond-il au dump ?
+Get-FileHash &quot;$d\smart-greenhouse-db_&lt;DATE&gt;_utc.dump&quot; -Algorithm SHA256
+
+# 2. L&#39;archive est-elle lisible ?
+docker run --rm -v &quot;${d}:/backup:ro&quot; postgres:18-alpine `
+  pg_restore --list /backup/smart-greenhouse-db_&lt;DATE&gt;_utc.dump
+
+# 3. Le .gpg est-il présent ?
+Get-ChildItem $d -Filter &#39;*.gpg&#39;
+</code></pre>
+<p><strong>Un dump est valide si :</strong> le SHA-256 du fichier <code>.dump</code> est identique à la
+première ligne du <code>.sha256</code>, <strong>et</strong> <code>pg_restore --list</code> sort sans erreur,
+<strong>et</strong> l&#39;entrée <code>SEQUENCE SET public measurements_id_seq</code> y figure.</p>
+<hr>
+<h2>6. Fréquence et rétention</h2>
+<table>
+<thead>
+<tr>
+<th>Quand</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>07/12</strong></td>
+<td>1ʳᵉ sauvegarde reproductible — <strong>obligatoire</strong></td>
+</tr>
+<tr>
+<td><strong>08 → 14/12</strong></td>
+<td>1 sauvegarde par jour, avant les tests</td>
+</tr>
+<tr>
+<td><strong>14/12</strong></td>
+<td>sauvegarde <strong>immédiatement avant</strong> le test de restauration</td>
+</tr>
+<tr>
+<td><strong>15 → 18/12</strong></td>
+<td>1 sauvegarde <strong>avant et après</strong> chaque étape de migration</td>
+</tr>
+<tr>
+<td><strong>21/12</strong></td>
+<td>sauvegarde <strong>avant l&#39;expiration</strong>, puis export final</td>
+</tr>
+</tbody></table>
+<blockquote>
+<p><strong>Ne jamais supprimer un dump.</strong> La rétention est illimitée : le volume
+projeté (~60 Mo le 21/12) est dérisoire. Un nettoyage n&#39;est envisageable
+qu&#39;après qu&#39;une restauration complète a été prouvée, et seulement manuellement.</p>
+</blockquote>
+<hr>
+<h2>7. Dépannage</h2>
+<table>
+<thead>
+<tr>
+<th>Symptôme</th>
+<th>Cause</th>
+<th>Solution</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>docker: command not found</code></td>
+<td>Docker Desktop arrêté</td>
+<td>lancer Docker Desktop, attendre <code>docker info</code></td>
+</tr>
+<tr>
+<td><code>server version mismatch</code></td>
+<td><code>pg_dump</code> 16 local</td>
+<td><strong>toujours</strong> passer par <code>postgres:18-alpine</code></td>
+</tr>
+<tr>
+<td><code>pg_dump: error: connection</code></td>
+<td>SSL refusé</td>
+<td>le script force déjà <code>sslmode=require</code></td>
+</tr>
+<tr>
+<td><code>fichier deja present</code></td>
+<td>2 exécutions à la même minute</td>
+<td>attendre la minute suivante</td>
+</tr>
+<tr>
+<td><code>pg_restore --list en echec</code></td>
+<td>archive corrompue</td>
+<td>ne pas la conserver comme valide, relancer</td>
+</tr>
+<tr>
+<td><code>chiffrement GPG en echec</code></td>
+<td>gpg hors PATH</td>
+<td>vérifier <code>C:\Program Files\Git\usr\bin\gpg.exe</code></td>
+</tr>
+<tr>
+<td><code>phrase secrete erronee</code></td>
+<td>mauvaise saisie</td>
+<td>relancer ; <strong>la phrase n&#39;est stockée nulle part</strong></td>
+</tr>
+</tbody></table>
+<hr>
+<h2>8. ⛔ Ce qu&#39;il ne faut PAS faire</h2>
+<ul>
+<li>❌ <strong>Utiliser <code>Desktop\smart-greenhouse-backups\backup-db.ps1</code></strong> : il
+<strong>supprime automatiquement les anciens dumps</strong> (rotation à 8) — cela viole la
+règle « ne jamais supprimer de dump », et produit du <code>.sql</code> incompatible avec
+<code>pg_restore --list</code>.</li>
+<li>❌ Exécuter <code>pg_dump</code> 16 en local contre le serveur 18.7.</li>
+<li>❌ Écrire l&#39;URL de connexion, un mot de passe ou une phrase secrète dans un
+fichier, un log ou une ligne de commande.</li>
+<li>❌ Restaurer quoi que ce soit <strong>dans</strong> la base Render sans autorisation.</li>
+</ul>
+
+<div class="pied">Document généré automatiquement à partir du Markdown source du dépôt <code>docs/</code> — le fichier <code>.md</code> reste la source de vérité.</div>
+</body>
+</html>
