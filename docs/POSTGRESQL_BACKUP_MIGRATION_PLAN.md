@@ -15,12 +15,39 @@
 | Frontend | Flutter Web + APK Android |
 | Base | **PostgreSQL 18.7** sur Render (Frankfurt) |
 | ⏰ **Expiration Render** | **21 décembre 2026** |
+| 💀 **Suppression des données** | **~04 janvier 2027** (grâce de 14 jours) |
 | Dépôt | `jassemamamou12-alt/smart-greenhouse-team` |
 | Volume actuel | 2 232 mesures ≈ **20 Ko** de dump · ~110 o/mesure |
 | Projection au 21/12 | ~35 000 mesures/jour ≈ **3,8 Mo/jour** ≈ **60 Mo** |
 
 **Objectif** : ne perdre aucune donnée, disposer d'une restauration prouvée, et
 migrer avant l'expiration — sans jamais risquer la base de production.
+
+### 1.1 Ce qui se passe exactement le 21/12 (vérifié le 08/12/2026)
+
+Deux dates distinctes, souvent confondues — sources :
+[render.com/docs/free — *30-day limit*](https://render.com/docs/free#30-day-limit) et
+[render.com/changelog](https://render.com/changelog/free-postgresql-instances-now-expire-after-30-days-previously-90).
+
+| Jour | Événement | Conséquence réelle |
+|---|---|---|
+| **21/12/2026** | **Expiration** (30 jours après création) | La base devient **inaccessible** → l'API ne lit ni n'écrit plus : **service coupé**, mais les données **existent encore** |
+| 21/12 → **04/01/2027** | **Période de grâce de 14 jours** | Données présentes mais **illisibles** tant que le plan n'est pas payant |
+| **~04/01/2027** | Fin de la grâce | Render **supprime la base et toutes les données** — **définitif** |
+
+> **Le 21/12, ce n'est pas la donnée qui meurt, c'est le service.** La donnée
+> meurt **14 jours plus tard**. Cette fenêtre ne doit **jamais** servir de
+> prétexte à reporter : la coupure de service seule suffit à rater une
+> démonstration, et Render envoie des e-mails d'avertissement avant chaque seuil.
+
+> ⚠️ **Le plan Free n'a AUCUNE sauvegarde**, « de quelque nature que ce soit ».
+> Nos dumps sont la **seule** sauvegarde qui existe — c'est toute la
+> justification de cette mission.
+
+> 📄 **Livrable complet** (`strategie-expiration-bdd.md` + `.html` + `.pdf`,
+> dans `bdd-expiry-mission\`) : 5 options chiffrées en €, recommandation,
+> plan de bascule en 11 étapes, retour arrière, critères de succès, checklist
+> datée et 7 sources.
 
 ---
 
@@ -222,7 +249,9 @@ Exécution réelle de `scripts/etape6-restauration.ps1` sur le dump 20:10,
 | ~~14/12~~ | ~~Test de restauration complet~~ | ✅ **désormais inutile** — réalisé le 07/12 |
 | **avant 18/12** | **Décision définitive sur l'hébergeur** | ⬜ **décision de l'utilisateur** |
 | 15–18/12 | Migration + validation | ⬜ procédure documentée |
-| **21/12** | **Expiration Render** | ⏰ |
+| **21/12** | **Expiration Render** — **sauvegarde avant**, puis export final | ⏰ |
+| 21/12 → **04/01/2027** | Période de grâce : base inaccessible, données encore présentes | ⚠️ |
+| **~04/01/2027** | **Suppression définitive** si la base n'est pas payante | 💀 |
 | après la démo | Amélioration de `GET /` (PR normale) | ⬜ reportée |
 
 ---

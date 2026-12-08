@@ -71,7 +71,7 @@ hr { border: 0; border-top: 1px solid #e3e9ec; margin: 30px 0; }
 </style>
 </head>
 <body>
-<div class="bandeau"><h1>Smart Greenhouse — Plan de sauvegarde et de migration PostgreSQL</h1><p>Smart Greenhouse &middot; documentation PostgreSQL &middot; généré le 07/12/2026</p></div>
+<div class="bandeau"><h1>Smart Greenhouse — Plan de sauvegarde et de migration PostgreSQL</h1><p>Smart Greenhouse &middot; documentation PostgreSQL &middot; généré le 08/12/2026</p></div>
 <h1>Smart Greenhouse — Plan de sauvegarde et de migration PostgreSQL</h1>
 <blockquote>
 <p><strong>Statut au 07/12/2026</strong> — document vivant, mis à jour à chaque étape franchie.
@@ -108,6 +108,10 @@ hr { border: 0; border-top: 1px solid #e3e9ec; margin: 30px 0; }
 <td><strong>21 décembre 2026</strong></td>
 </tr>
 <tr>
+<td>💀 <strong>Suppression des données</strong></td>
+<td><strong>~04 janvier 2027</strong> (grâce de 14 jours)</td>
+</tr>
+<tr>
 <td>Dépôt</td>
 <td><code>jassemamamou12-alt/smart-greenhouse-team</code></td>
 </tr>
@@ -122,6 +126,51 @@ hr { border: 0; border-top: 1px solid #e3e9ec; margin: 30px 0; }
 </tbody></table>
 <p><strong>Objectif</strong> : ne perdre aucune donnée, disposer d&#39;une restauration prouvée, et
 migrer avant l&#39;expiration — sans jamais risquer la base de production.</p>
+<h3>1.1 Ce qui se passe exactement le 21/12 (vérifié le 08/12/2026)</h3>
+<p>Deux dates distinctes, souvent confondues — sources :
+<a href="https://render.com/docs/free#30-day-limit">render.com/docs/free — <em>30-day limit</em></a> et
+<a href="https://render.com/changelog/free-postgresql-instances-now-expire-after-30-days-previously-90">render.com/changelog</a>.</p>
+<table>
+<thead>
+<tr>
+<th>Jour</th>
+<th>Événement</th>
+<th>Conséquence réelle</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>21/12/2026</strong></td>
+<td><strong>Expiration</strong> (30 jours après création)</td>
+<td>La base devient <strong>inaccessible</strong> → l&#39;API ne lit ni n&#39;écrit plus : <strong>service coupé</strong>, mais les données <strong>existent encore</strong></td>
+</tr>
+<tr>
+<td>21/12 → <strong>04/01/2027</strong></td>
+<td><strong>Période de grâce de 14 jours</strong></td>
+<td>Données présentes mais <strong>illisibles</strong> tant que le plan n&#39;est pas payant</td>
+</tr>
+<tr>
+<td><strong>~04/01/2027</strong></td>
+<td>Fin de la grâce</td>
+<td>Render <strong>supprime la base et toutes les données</strong> — <strong>définitif</strong></td>
+</tr>
+</tbody></table>
+<blockquote>
+<p><strong>Le 21/12, ce n&#39;est pas la donnée qui meurt, c&#39;est le service.</strong> La donnée
+meurt <strong>14 jours plus tard</strong>. Cette fenêtre ne doit <strong>jamais</strong> servir de
+prétexte à reporter : la coupure de service seule suffit à rater une
+démonstration, et Render envoie des e-mails d&#39;avertissement avant chaque seuil.</p>
+</blockquote>
+<blockquote>
+<p>⚠️ <strong>Le plan Free n&#39;a AUCUNE sauvegarde</strong>, « de quelque nature que ce soit ».
+Nos dumps sont la <strong>seule</strong> sauvegarde qui existe — c&#39;est toute la
+justification de cette mission.</p>
+</blockquote>
+<blockquote>
+<p>📄 <strong>Livrable complet</strong> (<code>strategie-expiration-bdd.md</code> + <code>.html</code> + <code>.pdf</code>,
+dans <code>bdd-expiry-mission\</code>) : 5 options chiffrées en €, recommandation,
+plan de bascule en 11 étapes, retour arrière, critères de succès, checklist
+datée et 7 sources.</p>
+</blockquote>
 <hr>
 <h2>2. Règles absolues</h2>
 <ol>
@@ -659,8 +708,18 @@ stderr, transformé en erreur fatale par <code>$ErrorActionPreference = &#39;Sto
 </tr>
 <tr>
 <td><strong>21/12</strong></td>
-<td><strong>Expiration Render</strong></td>
+<td><strong>Expiration Render</strong> — <strong>sauvegarde avant</strong>, puis export final</td>
 <td>⏰</td>
+</tr>
+<tr>
+<td>21/12 → <strong>04/01/2027</strong></td>
+<td>Période de grâce : base inaccessible, données encore présentes</td>
+<td>⚠️</td>
+</tr>
+<tr>
+<td><strong>~04/01/2027</strong></td>
+<td><strong>Suppression définitive</strong> si la base n&#39;est pas payante</td>
+<td>💀</td>
 </tr>
 <tr>
 <td>après la démo</td>
