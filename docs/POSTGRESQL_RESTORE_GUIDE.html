@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guide de restauration — Smart Greenhouse (PostgreSQL 18.7)</title>
+<style>
+:root { color-scheme: light; }
+* { box-sizing: border-box; }
+body {
+  font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  font-size: 14px; line-height: 1.62; color: #1c2733;
+  margin: 0; padding: 46px 56px 70px; background: #fff;
+}
+.bandeau {
+  border-left: 6px solid #1f8a5f; background: #f2f8f5;
+  padding: 16px 22px; margin: 0 0 30px; border-radius: 0 8px 8px 0;
+}
+.bandeau h1 { margin: 0 0 4px; font-size: 25px; color: #14624a; letter-spacing: -.3px; }
+.bandeau p { margin: 0; font-size: 12.5px; color: #4d6459; }
+h2 {
+  font-size: 19px; color: #14624a; margin: 34px 0 12px;
+  padding-bottom: 7px; border-bottom: 2px solid #dcebe4;
+  page-break-after: avoid;
+}
+h3 { font-size: 15.5px; color: #264653; margin: 24px 0 9px; page-break-after: avoid; }
+h4 { font-size: 14px; color: #264653; margin: 18px 0 7px; }
+p { margin: 9px 0; }
+a { color: #1f6feb; text-decoration: none; }
+a:hover { text-decoration: underline; }
+strong { color: #10382a; }
+code {
+  font-family: "Cascadia Mono", Consolas, "Courier New", monospace;
+  font-size: 12.4px; background: #f1f4f6; color: #b0295b;
+  padding: 1.5px 5px; border-radius: 4px; word-break: break-word;
+}
+pre {
+  background: #0f1b24; color: #e6edf3; padding: 15px 17px;
+  border-radius: 9px; overflow-x: auto; font-size: 12.3px;
+  line-height: 1.5; page-break-inside: avoid;
+}
+pre code { background: none; color: inherit; padding: 0; }
+blockquote {
+  margin: 15px 0; padding: 11px 17px; background: #fff8e6;
+  border-left: 4px solid #e8b93b; border-radius: 0 7px 7px 0;
+  color: #5c4a12; page-break-inside: avoid;
+}
+blockquote p { margin: 5px 0; }
+table {
+  border-collapse: collapse; width: 100%; margin: 15px 0;
+  font-size: 12.7px; page-break-inside: avoid;
+}
+th {
+  background: #1f8a5f; color: #fff; text-align: left;
+  padding: 8px 11px; font-weight: 600;
+}
+td { border-bottom: 1px solid #e3e9ec; padding: 7px 11px; vertical-align: top; }
+tbody tr:nth-child(even) { background: #f7faf9; }
+ul, ol { margin: 9px 0; padding-left: 25px; }
+li { margin: 4px 0; }
+hr { border: 0; border-top: 1px solid #e3e9ec; margin: 30px 0; }
+.pied {
+  margin-top: 42px; padding-top: 13px; border-top: 2px solid #dcebe4;
+  font-size: 11.5px; color: #7a8b84;
+}
+@media print {
+  body { padding: 0; font-size: 11.6px; }
+  h2 { page-break-after: avoid; }
+  a { color: #1c2733; }
+}
+</style>
+</head>
+<body>
+<div class="bandeau"><h1>Guide de restauration — Smart Greenhouse (PostgreSQL 18.7)</h1><p>Smart Greenhouse &middot; documentation PostgreSQL &middot; généré le 08/12/2026</p></div>
+<h1>Guide de restauration — Smart Greenhouse (PostgreSQL 18.7)</h1>
+<blockquote>
+<p>⛔ <strong>Règle absolue : ne JAMAIS restaurer dans la base Render.</strong>
+Toute restauration se fait dans un conteneur local isolé.</p>
+</blockquote>
+<hr>
+<h2>1. Principes</h2>
+<ol>
+<li><strong>Jamais</strong> de restauration en production sans autorisation écrite.</li>
+<li>Le conteneur de restauration est <strong>séparé</strong> de toute autre base.</li>
+<li>Le dump d&#39;origine est monté en <strong>lecture seule</strong> (<code>:ro</code>) : il ne peut pas
+être modifié par la restauration.</li>
+<li>Le SHA-256 du dump est relevé <strong>avant et après</strong> : la restauration ne doit
+pas l&#39;avoir modifié.</li>
+<li>Les requêtes de validation tournent en <strong>lecture seule</strong>.</li>
+</ol>
+<hr>
+<h2>2. Restauration complète et validée (script)</h2>
+<pre><code class="language-powershell">powershell -ExecutionPolicy Bypass -File &quot;.\scripts\etape6-restauration.ps1&quot;
+</code></pre>
+<blockquote>
+<p>Exécuté depuis la racine du dépôt <code>smart-greenhouse-team</code>.</p>
+</blockquote>
+<table>
+<thead>
+<tr>
+<th>Paramètre</th>
+<th>Défaut</th>
+<th>Rôle</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>-Dump</code></td>
+<td>le plus récent du dossier</td>
+<td>dump à restaurer</td>
+</tr>
+<tr>
+<td><code>-Dossier</code></td>
+<td><code>C:\Users\jasse\backups\smart-greenhouse</code></td>
+<td>source</td>
+</tr>
+<tr>
+<td><code>-Rapport</code></td>
+<td><code>C:\Users\jasse\Desktop\bdd-expiry-mission\RAPPORT_RESTORE_1412.md</code></td>
+<td>rapport généré</td>
+</tr>
+</tbody></table>
+<h3>Ce que crée le script</h3>
+<table>
+<thead>
+<tr>
+<th>Élément</th>
+<th>Valeur</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Conteneur</td>
+<td><strong><code>greenhouse-restore-1412</code></strong> (port <strong>5434</strong>)</td>
+</tr>
+<tr>
+<td>Base</td>
+<td><code>greenhouse_restore_1412</code></td>
+</tr>
+<tr>
+<td>Utilisateur</td>
+<td><code>restore_test_1412</code></td>
+</tr>
+<tr>
+<td>Image</td>
+<td><code>postgres:18-alpine</code></td>
+</tr>
+</tbody></table>
+<blockquote>
+<p>Ce conteneur est <strong>distinct</strong> de <code>greenhouse-restore-test</code> (port 5433),
+qui conserve la restauration du 05/12. Aucun des deux n&#39;est modifié par
+l&#39;autre.</p>
+</blockquote>
+<hr>
+<h2>3. Restauration manuelle (si nécessaire)</h2>
+<pre><code class="language-powershell">$d = &#39;C:\Users\jasse\backups\smart-greenhouse&#39;
+$nom = &#39;smart-greenhouse-db_AAAAMMJJ-HHMM_utc.dump&#39;
+
+# 0. Intégrité du dump
+Get-FileHash &quot;$d\$nom&quot; -Algorithm SHA256
+
+# 1. Conteneur vierge
+docker rm -f greenhouse-restore-manuel
+docker run --rm -d --name greenhouse-restore-manuel `
+  -e POSTGRES_DB=restore_db -e POSTGRES_USER=restore_user `
+  -e POSTGRES_PASSWORD=&#39;restore-test-only&#39; -p 5435:5432 postgres:18-alpine
+
+# attendre pg_isready
+docker exec greenhouse-restore-manuel pg_isready -U restore_user -d restore_db
+
+# 2. Restauration (dump monté en lecture seule)
+docker run --rm -v &quot;${d}:/backup:ro&quot; postgres:18-alpine `
+  pg_restore --no-owner --no-privileges `
+  --dbname=restore_db --username=restore_user `
+  --host=host.docker.internal --port=5435 &quot;/backup/$nom&quot;
+
+# 3. Vérifications
+docker exec -it greenhouse-restore-manuel psql -U restore_user -d restore_db
+</code></pre>
+<h3>Flags utilisés et pourquoi</h3>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Rôle</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>--no-owner</code></td>
+<td>le dump porte le rôle <code>smart_greenhouse_db_…</code> de Render, qui <strong>n&#39;existe pas</strong> en local</td>
+</tr>
+<tr>
+<td><code>--no-privileges</code></td>
+<td>évite les erreurs de GRANT sur un rôle inconnu</td>
+</tr>
+<tr>
+<td>dump en <code>:ro</code></td>
+<td>la restauration ne peut pas altérer le fichier source</td>
+</tr>
+</tbody></table>
+<hr>
+<h2>4. Checklist de validation</h2>
+<p>Tout doit être <strong>à zéro</strong> / <strong>conforme</strong> :</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Contrôle</th>
+<th>Requête</th>
+<th>Attendu</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1</td>
+<td>Intégrité du dump</td>
+<td><code>Get-FileHash</code> avant/après</td>
+<td><strong>identique</strong></td>
+</tr>
+<tr>
+<td>2</td>
+<td>Tables</td>
+<td><code>information_schema.tables</code></td>
+<td>6 : <code>commands</code>, <code>devices</code>, <code>doctrine_migration_versions</code>, <code>measurements</code>, <code>sensors</code>, <code>users</code></td>
+</tr>
+<tr>
+<td>3</td>
+<td>Données</td>
+<td><code>count(*)</code> par table</td>
+<td>conforme au dump</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Migrations</td>
+<td><code>doctrine_migration_versions</code></td>
+<td>3 lignes</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Contraintes</td>
+<td><code>pg_constraint</code> groupé</td>
+<td>6 PK · 5 FK · 3 CHECK · 28 NOT NULL = <strong>42</strong></td>
+</tr>
+<tr>
+<td>6</td>
+<td>Index</td>
+<td><code>pg_indexes</code></td>
+<td><strong>15</strong></td>
+</tr>
+<tr>
+<td>7</td>
+<td><strong>Séquences</strong></td>
+<td><code>last_value</code> / <code>is_called</code> vs <code>MAX(id)</code></td>
+<td>prochain INSERT = <code>MAX(id)+1</code></td>
+</tr>
+<tr>
+<td>8</td>
+<td>Relations orphelines</td>
+<td>5 <code>LEFT JOIN … IS NULL</code></td>
+<td><strong>0</strong> partout</td>
+</tr>
+<tr>
+<td>9</td>
+<td>Comptes</td>
+<td><code>SELECT email, full_name FROM users</code></td>
+<td>compte de démonstration présent</td>
+</tr>
+<tr>
+<td>10</td>
+<td>Appareils</td>
+<td><code>SELECT name, location, is_active FROM devices</code></td>
+<td>3 serres actives</td>
+</tr>
+</tbody></table>
+<p>Le script <code>etape6-restauration.ps1</code> exécute <strong>les 10</strong> et écrit le résultat
+dans <code>RAPPORT_RESTORE_1412.md</code>.</p>
+<hr>
+<h2>5. Vérification des séquences après restauration</h2>
+<p>Les dumps au format CUSTOM embarquent des entrées <strong><code>SEQUENCE SET</code></strong> : la
+restauration rejoue automatiquement <code>setval()</code>. <strong>En théorie, rien à corriger.</strong></p>
+<h3>Vérifier (SELECT uniquement)</h3>
+<pre><code class="language-sql">-- Dernière valeur + état
+SELECT &#39;users_id_seq&#39;, last_value, is_called FROM users_id_seq
+UNION ALL SELECT &#39;devices_id_seq&#39;,      last_value, is_called FROM devices_id_seq
+UNION ALL SELECT &#39;sensors_id_seq&#39;,      last_value, is_called FROM sensors_id_seq
+UNION ALL SELECT &#39;measurements_id_seq&#39;, last_value, is_called FROM measurements_id_seq
+UNION ALL SELECT &#39;commands_id_seq&#39;,     last_value, is_called FROM commands_id_seq;
+
+-- Confrontation
+SELECT &#39;measurements&#39;, (SELECT last_value FROM measurements_id_seq) AS last_value,
+       (SELECT is_called FROM measurements_id_seq) AS is_called,
+       max(id) AS id_max FROM measurements;
+</code></pre>
+<h3>État sain</h3>
+<table>
+<thead>
+<tr>
+<th><code>is_called</code></th>
+<th><code>last_value</code></th>
+<th>Prochain <code>id</code></th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>true</code></td>
+<td><code>MAX(id)</code></td>
+<td><code>MAX(id)+1</code> ✅</td>
+</tr>
+<tr>
+<td><code>false</code></td>
+<td><code>MAX(id)+1</code></td>
+<td><code>MAX(id)+1</code> ✅</td>
+</tr>
+</tbody></table>
+<p><strong>Les deux états sont corrects.</strong> Ce qui est grave :</p>
+<ul>
+<li><code>last_value &lt; MAX(id)</code> → <strong>collision d&#39;identifiant</strong> au prochain INSERT.</li>
+<li><code>last_value &gt; MAX(id)+1</code> avec <code>is_called = true</code> → <strong>trou</strong> dans la série.</li>
+</ul>
+<h3>⚠️ Piège de lecture</h3>
+<p><strong><code>pg_sequences.last_value</code> renvoie <code>NULL</code> quand <code>is_called = false</code>.</strong>
+Ne pas confondre avec une séquence vide : interroger directement la séquence.</p>
+<h3>Réparation — UNIQUEMENT si un écart est constaté</h3>
+<p><strong>Jamais sur la production. Jamais sans afficher les résultats et obtenir
+une autorisation explicite.</strong></p>
+<pre><code class="language-sql">-- Sur une base LOCALE uniquement
+SELECT setval(pg_get_serial_sequence(&#39;mesures_ou_table&#39;, &#39;id&#39;),
+              COALESCE((SELECT MAX(id) FROM table), 0) + 1, false);
+</code></pre>
+<blockquote>
+<p>Sur la restauration du 05/12, l&#39;étape 3 a montré <strong>5 séquences saines sur 5</strong>
+→ <strong>aucune réparation n&#39;a été nécessaire.</strong></p>
+</blockquote>
+<hr>
+<h2>6. Nettoyage</h2>
+<pre><code class="language-powershell">docker rm -f greenhouse-restore-1412      # conteneur de test du 14/12
+docker rm -f greenhouse-restore-manuel    # restauration manuelle
+</code></pre>
+<blockquote>
+<p>Les <strong>dumps ne sont jamais supprimés</strong>, quel que soit le résultat du test.</p>
+</blockquote>
+<hr>
+<h2>7. Dépannage</h2>
+<table>
+<thead>
+<tr>
+<th>Symptôme</th>
+<th>Cause</th>
+<th>Solution</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>role &quot;smart_greenhouse_db_…&quot; does not exist</code></td>
+<td><code>--no-owner</code> manquant</td>
+<td>relancer avec <code>--no-owner --no-privileges</code></td>
+</tr>
+<tr>
+<td><code>connection to server on port 5434 failed</code></td>
+<td>conteneur pas prêt</td>
+<td>réessayer, vérifier <code>docker ps</code></td>
+</tr>
+<tr>
+<td><code>BOM</code> / erreur en tête de fichier</td>
+<td>SQL écrit en UTF-8 avec BOM</td>
+<td>écrire en <code>ASCII</code></td>
+</tr>
+<tr>
+<td><code>last_value</code> à NULL dans <code>pg_sequences</code></td>
+<td><code>is_called = false</code></td>
+<td>interroger la séquence directement</td>
+</tr>
+<tr>
+<td><code>pg_restore: error: unsupported version</code></td>
+<td><code>pg_restore</code> 16 sur dump 18</td>
+<td>utiliser <code>postgres:18-alpine</code></td>
+</tr>
+</tbody></table>
+
+<div class="pied">Document généré automatiquement à partir du Markdown source du dépôt <code>docs/</code> — le fichier <code>.md</code> reste la source de vérité.</div>
+</body>
+</html>
