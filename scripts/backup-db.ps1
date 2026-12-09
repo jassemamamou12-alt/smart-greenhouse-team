@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Sauvegarde reproductible et verrouillee de la base Render Smart Greenhouse.
 
@@ -33,6 +33,12 @@
   Utiliser $SourceUrl fourni a l'appel au lieu de lire .source_url
   (usage interne / test. La valeur n'est jamais affichee).
 
+.PARAMETER PhraseSecrete
+  Phrase secrete GPG fournie sous forme de SecureString en MEMOIRE, pour
+  permettre une saisie unique partagee avec un autre script (voir
+  session-chiffrement.ps1). Si absent, comportement d'origine :
+  Read-Host -AsSecureString (saisie masquee, jamais stockee).
+
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File backup-db.ps1
 
@@ -43,7 +49,10 @@
 param(
     [string]$Dossier = 'C:\Users\jasse\backups\smart-greenhouse',
     [switch]$SansChiffrement,
-    [SecureString]$SourceUrl
+    [SecureString]$SourceUrl,
+    # Saisie unique partagee avec session-chiffrement.ps1 (jamais affichee,
+    # jamais ecrite sur disque, jamais dans la ligne de commande)
+    [SecureString]$PhraseSecrete
 )
 
 $ErrorActionPreference = 'Stop'
@@ -246,7 +255,12 @@ Write-Log "SHA-256 : $hash"
 # --- Points 7 + 8 : GPG et verification -------------------------------
 if (-not $SansChiffrement) {
     Write-Host '[4/6] Chiffrement GPG (AES256) ...'
-    $sec = Read-Host -Prompt '  Phrase secrete GPG (ne sera ni affichee ni enregistree)' -AsSecureString
+    if ($PhraseSecrete) {
+        # Saisie unique : la phrase vient du lanceur, en memoire uniquement
+        $sec = $PhraseSecrete
+    } else {
+        $sec = Read-Host -Prompt '  Phrase secrete GPG (ne sera ni affichee ni enregistree)' -AsSecureString
+    }
     if ($sec.Length -lt 8) { Write-Log 'phrase secrete trop courte (8 caracteres min)' 'ERROR'; $url = $null; exit 1 }
 
     $gpgFile = "$path.gpg"
