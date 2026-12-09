@@ -16,7 +16,7 @@
 |---|---|---|
 | 1 | Décision d'hébergeur **tranchée** | avant le **18/12** |
 | 2 | Sauvegarde du jour **validée** (SHA + `pg_restore --list`) | `POSTGRESQL_BACKUP_GUIDE.md` |
-| 3 | Test de restauration du **14/12** **réussi** | `POSTGRESQL_RESTORE_GUIDE.md` |
+| 3 | Test de restauration **réussi** | ✅ **fait le 07/12** (avancé) — `POSTGRESQL_RESTORE_GUIDE.md` |
 | 4 | Dump final disponible | nom horodaté UTC |
 | 5 | Accès au dashboard Render **en lecture** | — |
 
