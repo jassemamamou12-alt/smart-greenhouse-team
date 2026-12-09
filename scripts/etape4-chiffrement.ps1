@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   ETAPE 4 — Chiffrement GPG AES256 des dumps Smart Greenhouse + verification.
 
@@ -20,6 +20,12 @@
 .PARAMETER Noms
   Noms de dumps a traiter. Defaut : les deux dumps du 05/12.
 
+.PARAMETER PhraseSecrete
+  Phrase secrete GPG fournie sous forme de SecureString en MEMOIRE, pour
+  permettre une saisie unique partagee avec backup-db.ps1 (voir
+  session-chiffrement.ps1). Si absent, comportement d'origine :
+  Read-Host -AsSecureString (saisie masquee, jamais stockee).
+
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File etape4-chiffrement.ps1
 #>
@@ -29,7 +35,10 @@ param(
     [string[]]$Noms = @(
         'smart-greenhouse-db_20261205-1441_utc.dump',
         'smart-greenhouse-db_20261205-1506_utc.dump'
-    )
+    ),
+    # Saisie unique partagee avec backup-db.ps1 (jamais affichee, jamais
+    # ecrite sur disque, jamais dans la ligne de commande)
+    [SecureString]$PhraseSecrete
 )
 
 $ErrorActionPreference = 'Stop'
@@ -77,7 +86,12 @@ Write-Host '=== ETAPE 4 — Chiffrement / verification GPG ===' -ForegroundColor
 Write-Host "Dossier : $Dossier"
 Write-Host ''
 
-$sec = Read-Host -Prompt 'Phrase secrete GPG (masquee, jamais stockee)' -AsSecureString
+if ($PhraseSecrete) {
+    # Saisie unique : la phrase vient du lanceur, en memoire uniquement
+    $sec = $PhraseSecrete
+} else {
+    $sec = Read-Host -Prompt 'Phrase secrete GPG (masquee, jamais stockee)' -AsSecureString
+}
 if ($sec.Length -lt 8) { Write-Host 'Trop court (8 caracteres minimum).' -ForegroundColor Red; exit 1 }
 
 $echec = 0
