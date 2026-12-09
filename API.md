@@ -243,8 +243,41 @@ Erreurs : `422` (valeurs invalides, détail par champ) · `404` · `403`.
 ```http
 GET /api/health   →  200  {"status":"ok","service":"smart-greenhouse-api","environment":"prod","database":"up","time":"..."}
                      503  si la base est injoignable ("database":"down")
-GET /             →  200  (info service — sert aussi de health check Render)
+GET /             →  200  toujours (health check Render) — voir ci-dessous
 ```
+
+### `GET /` — carte de l'API
+
+Ce endpoint sert **deux rôles** distincts, volontairement séparés :
+
+1. **Health check Render** : Render juge le service sain si `/` renvoie 2xx/3xx.
+   Il répond donc **toujours 200**, même si la base est en panne — sinon une
+   panne de base déclencherait une boucle de redémarrage. L'état réel de la
+   base est porté par `/api/health` (503 en cas de panne).
+2. **Carte des endpoints** : la liste est **dérivée automatiquement** des
+   routes Symfony — impossible d'oublier de la mettre à jour.
+
+```http
+GET /  →  200
+{
+  "service":      "smart-greenhouse-api",
+  "status":       "ok",
+  "environment":  "prod",
+  "version":      "dev",
+  "time":         "2026-12-09T00:11:26Z",
+  "endpoints":    [ {"path": "/api/devices", "methods": ["GET","POST"]}, ... ],
+  "health":       "/api/health",
+  "documentation": "API.md"
+}
+```
+
+- `endpoints` : **trié par chemin**, déterministe (donc mis en cache possible),
+  méthodes `HEAD` exclues, routes internes Symfony (`_profiler`, `_wdt`,
+  `_error`, `_fragment`) exclues, `GET /` ne se liste pas lui-même.
+- `version` : variable `APP_VERSION`, sinon champ `version` de `composer.json`,
+  sinon `"dev"`.
+- Aucune donnée sensible publiée : seuls chemins et méthodes HTTP, déjà
+  décrits dans ce document.
 
 ---
 
