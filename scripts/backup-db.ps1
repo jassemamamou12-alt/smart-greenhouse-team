@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Sauvegarde reproductible et verrouillee de la base Render Smart Greenhouse.
 
@@ -33,6 +33,12 @@
   Utiliser $SourceUrl fourni a l'appel au lieu de lire .source_url
   (usage interne / test. La valeur n'est jamais affichee).
 
+.PARAMETER PhraseSecrete
+  Phrase secrete GPG fournie sous forme de SecureString en MEMOIRE, pour
+  permettre une saisie unique partagee avec un autre script (voir
+  session-chiffrement.ps1). Si absent, comportement d'origine :
+  Read-Host -AsSecureString (saisie masquee, jamais stockee).
+
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File backup-db.ps1
 
@@ -43,7 +49,10 @@
 param(
     [string]$Dossier = 'C:\Users\jasse\backups\smart-greenhouse',
     [switch]$SansChiffrement,
-    [SecureString]$SourceUrl
+    [SecureString]$SourceUrl,
+    # Saisie unique partagee avec session-chiffrement.ps1 (jamais affichee,
+    # jamais ecrite sur disque, jamais dans la ligne de commande)
+    [SecureString]$PhraseSecrete
 )
 
 $ErrorActionPreference = 'Stop'
@@ -150,18 +159,55 @@ if (Test-Path $path) { Write-Log "fichier deja present : $name" 'ERROR'; $url = 
 # --- Point 2 : pg_dump 18 dans Docker --------------------------------
 # L'URL est transmise par STDIN du conteneur : elle n'apparait ni dans la
 # sortie, ni dans la ligne de commande (donc ni dans la liste des processus).
+#
+# PIEGE CORRIGE (constate le 07/12/2026, premiere execution reelle) :
+# PowerShell 5.1 ajoute un CR (0x0D) en fin de ligne lorsqu'on pipe une
+# chaine vers un programme natif  ($url | docker run -i ... ).
+# Sous Alpine, "read -r SRC" conserve ce CR, si bien que pg_dump recevait
+#     sslmode=require<CR>
+# et refusait avec :
+#     pg_dump: error: invalid sslmode value: "require"
+# Les neutralisations "tr -d \r", "tr -d \015" ou "sed s/\r$//" NE
+# fonctionnent PAS sous busybox (verifie experimentalement).
+# On ecrit donc les octets soi-meme, avec pour seule fin de ligne un LF
+# (0x0A) : ni CR parasite, ni URL dans la ligne de commande.
 Write-Host "[1/6] pg_dump (image $IMAGE) ..."
-$mount   = $Dossier -replace '\\', '/'
-$encPrec = [Console]::OutputEncoding
-[Console]::OutputEncoding = [Text.Encoding]::ASCII
-$env:SG_NAME = $name
-$url | docker run --rm -i `
-    -v "${mount}:/backup" `
-    -e NAME="$env:SG_NAME" `
-    $IMAGE sh -c 'read -r SRC; exec pg_dump --format=custom --no-owner --no-privileges "$SRC" -f "/backup/$NAME"'
-$dumpExit = $LASTEXITCODE
-[Console]::OutputEncoding = $encPrec
-$env:SG_NAME = $null
+$mount    = $Dossier -replace '\\', '/'
+$dockerExe = (Get-Command docker).Source
+$shScript  = 'read -r SRC; exec pg_dump --format=custom --no-owner --no-privileges "$SRC" -f "/backup/$NAME"'
+
+$psi = New-Object System.Diagnostics.ProcessStartInfo
+$psi.FileName = $dockerExe
+$psi.Arguments = (@('run', '--rm', '-i',
+                    '-v', "${mount}:/backup",
+                    '-e', "NAME=$name",
+                    $IMAGE, 'sh', '-c', $shScript) |
+                  ForEach-Object { ConvertTo-Arg $_ }) -join ' '
+$psi.UseShellExecute = $false
+$psi.RedirectStandardInput = $true
+$psi.RedirectStandardOutput = $true
+$psi.RedirectStandardError = $true
+$psi.CreateNoWindow = $true
+
+$proc = [System.Diagnostics.Process]::Start($psi)
+# Fin de ligne LF SEULEMENT : c'est tout le point du correctif.
+$bytes = [Text.Encoding]::UTF8.GetBytes($url + "`n")
+$proc.StandardInput.BaseStream.Write($bytes, 0, $bytes.Length)
+$proc.StandardInput.BaseStream.Flush()
+$proc.StandardInput.Close()
+$sortie = $proc.StandardOutput.ReadToEnd()
+$erreur = $proc.StandardError.ReadToEnd()
+$proc.WaitForExit()
+$dumpExit = $proc.ExitCode
+
+# Masquage de secours : l'URL ne doit jamais apparaitre dans la console.
+if ($url) {
+    $sortie = $sortie -replace [regex]::Escape($url), '***URL-MASQUEE***'
+    $erreur = $erreur -replace [regex]::Escape($url), '***URL-MASQUEE***'
+}
+if ($sortie.Trim()) { Write-Host ($sortie.Trim() -split "`n" | ForEach-Object { "    $_" }) }
+if ($erreur.Trim()) { Write-Host ($erreur.Trim() -split "`n" | ForEach-Object { "    $_" }) -ForegroundColor Yellow }
+
 $url = $null
 
 if ($dumpExit -ne 0) {
@@ -209,7 +255,12 @@ Write-Log "SHA-256 : $hash"
 # --- Points 7 + 8 : GPG et verification -------------------------------
 if (-not $SansChiffrement) {
     Write-Host '[4/6] Chiffrement GPG (AES256) ...'
-    $sec = Read-Host -Prompt '  Phrase secrete GPG (ne sera ni affichee ni enregistree)' -AsSecureString
+    if ($PhraseSecrete) {
+        # Saisie unique : la phrase vient du lanceur, en memoire uniquement
+        $sec = $PhraseSecrete
+    } else {
+        $sec = Read-Host -Prompt '  Phrase secrete GPG (ne sera ni affichee ni enregistree)' -AsSecureString
+    }
     if ($sec.Length -lt 8) { Write-Log 'phrase secrete trop courte (8 caracteres min)' 'ERROR'; $url = $null; exit 1 }
 
     $gpgFile = "$path.gpg"

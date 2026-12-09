@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guide de migration — Smart Greenhouse (15 → 18 décembre 2026)</title>
+<style>
+:root { color-scheme: light; }
+* { box-sizing: border-box; }
+body {
+  font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  font-size: 14px; line-height: 1.62; color: #1c2733;
+  margin: 0; padding: 46px 56px 70px; background: #fff;
+}
+.bandeau {
+  border-left: 6px solid #1f8a5f; background: #f2f8f5;
+  padding: 16px 22px; margin: 0 0 30px; border-radius: 0 8px 8px 0;
+}
+.bandeau h1 { margin: 0 0 4px; font-size: 25px; color: #14624a; letter-spacing: -.3px; }
+.bandeau p { margin: 0; font-size: 12.5px; color: #4d6459; }
+h2 {
+  font-size: 19px; color: #14624a; margin: 34px 0 12px;
+  padding-bottom: 7px; border-bottom: 2px solid #dcebe4;
+  page-break-after: avoid;
+}
+h3 { font-size: 15.5px; color: #264653; margin: 24px 0 9px; page-break-after: avoid; }
+h4 { font-size: 14px; color: #264653; margin: 18px 0 7px; }
+p { margin: 9px 0; }
+a { color: #1f6feb; text-decoration: none; }
+a:hover { text-decoration: underline; }
+strong { color: #10382a; }
+code {
+  font-family: "Cascadia Mono", Consolas, "Courier New", monospace;
+  font-size: 12.4px; background: #f1f4f6; color: #b0295b;
+  padding: 1.5px 5px; border-radius: 4px; word-break: break-word;
+}
+pre {
+  background: #0f1b24; color: #e6edf3; padding: 15px 17px;
+  border-radius: 9px; overflow-x: auto; font-size: 12.3px;
+  line-height: 1.5; page-break-inside: avoid;
+}
+pre code { background: none; color: inherit; padding: 0; }
+blockquote {
+  margin: 15px 0; padding: 11px 17px; background: #fff8e6;
+  border-left: 4px solid #e8b93b; border-radius: 0 7px 7px 0;
+  color: #5c4a12; page-break-inside: avoid;
+}
+blockquote p { margin: 5px 0; }
+table {
+  border-collapse: collapse; width: 100%; margin: 15px 0;
+  font-size: 12.7px; page-break-inside: avoid;
+}
+th {
+  background: #1f8a5f; color: #fff; text-align: left;
+  padding: 8px 11px; font-weight: 600;
+}
+td { border-bottom: 1px solid #e3e9ec; padding: 7px 11px; vertical-align: top; }
+tbody tr:nth-child(even) { background: #f7faf9; }
+ul, ol { margin: 9px 0; padding-left: 25px; }
+li { margin: 4px 0; }
+hr { border: 0; border-top: 1px solid #e3e9ec; margin: 30px 0; }
+.pied {
+  margin-top: 42px; padding-top: 13px; border-top: 2px solid #dcebe4;
+  font-size: 11.5px; color: #7a8b84;
+}
+@media print {
+  body { padding: 0; font-size: 11.6px; }
+  h2 { page-break-after: avoid; }
+  a { color: #1c2733; }
+}
+</style>
+</head>
+<body>
+<div class="bandeau"><h1>Guide de migration — Smart Greenhouse (15 → 18 décembre 2026)</h1><p>Smart Greenhouse &middot; documentation PostgreSQL &middot; généré le 08/12/2026</p></div>
+<h1>Guide de migration — Smart Greenhouse (15 → 18 décembre 2026)</h1>
+<blockquote>
+<p>⛔ <strong>Aucune étape de ce guide n&#39;est exécutée sans autorisation explicite.</strong>
+⛔ <strong><code>DATABASE_URL</code> n&#39;est modifiée qu&#39;en dernier, et seulement après autorisation.</strong>
+⛔ <strong>La base Render n&#39;est jamais supprimée avant validation complète.</strong></p>
+</blockquote>
+<p><strong>Périmètre :</strong> expiration de la base Render le <strong>21/12/2026</strong>.
+<strong>Cible proposée :</strong> Neon — PostgreSQL <strong>18.7</strong>, plan Free, 1 Go.
+<strong>Plan B :</strong> Render Starter (~6 $/mois) — voir §9.</p>
+<hr>
+<h2>0. Prérequis (avant le 15/12)</h2>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Condition</th>
+<th>Vérification</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1</td>
+<td>Décision d&#39;hébergeur <strong>tranchée</strong></td>
+<td>avant le <strong>18/12</strong></td>
+</tr>
+<tr>
+<td>2</td>
+<td>Sauvegarde du jour <strong>validée</strong> (SHA + <code>pg_restore --list</code>)</td>
+<td><code>POSTGRESQL_BACKUP_GUIDE.md</code></td>
+</tr>
+<tr>
+<td>3</td>
+<td>Test de restauration <strong>réussi</strong></td>
+<td>✅ <strong>fait le 07/12</strong> (avancé) — <code>POSTGRESQL_RESTORE_GUIDE.md</code></td>
+</tr>
+<tr>
+<td>4</td>
+<td>Dump final disponible</td>
+<td>nom horodaté UTC</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Accès au dashboard Render <strong>en lecture</strong></td>
+<td>—</td>
+</tr>
+</tbody></table>
+<hr>
+<h2>1. Création de la nouvelle base</h2>
+<h3>Option A — Neon (recommandé)</h3>
+<ol>
+<li>Créer un compte (aucune carte bancaire).</li>
+<li><strong>New project</strong> :<ul>
+<li><strong>PostgreSQL version : 18</strong> (défaut) — doit être <strong>18.7</strong> pour coller à Render</li>
+<li>Région : <strong>Frankfurt (eu-central-1)</strong> — même zone que l&#39;API</li>
+<li>Nom : <code>smart-greenhouse</code></li>
+</ul>
+</li>
+<li>Noter les <strong>deux</strong> hôtes fournis :<ul>
+<li><strong>Direct</strong> (TCP, pour <code>pg_dump</code>/<code>pg_restore</code>/<code>psql</code>)</li>
+<li><strong>Pooled</strong> (pour l&#39;application, port 5432/443)</li>
+</ul>
+</li>
+<li>Créer un rôle dédié à la migration, ou utiliser le rôle par défaut.</li>
+</ol>
+<h3>Option B — Render Starter (plan B)</h3>
+<ol>
+<li>Dashboard Render → <strong>New</strong> → <strong>PostgreSQL</strong></li>
+<li>Plan <strong>Starter</strong>, région <strong>Frankfurt</strong></li>
+<li>Récupérer l&#39;<strong>Internal Database URL</strong></li>
+</ol>
+<blockquote>
+<p>⚠️ Aucune de ces opérations n&#39;a été réalisée. <strong>Création soumise à autorisation.</strong></p>
+</blockquote>
+<hr>
+<h2>2. Configuration réseau et SSL</h2>
+<table>
+<thead>
+<tr>
+<th>Exigence</th>
+<th>Neon</th>
+<th>Render Starter</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Transport</td>
+<td><strong>TLS obligatoire</strong></td>
+<td>TLS interne</td>
+</tr>
+<tr>
+<td>Port</td>
+<td>5432 (TCP) ou 443 (pooled)</td>
+<td>5432</td>
+</tr>
+<tr>
+<td><strong>SNI requis</strong></td>
+<td>✅ <strong>oui</strong> — libpq ≥ 14</td>
+<td>non</td>
+</tr>
+<tr>
+<td>Accessible depuis Render</td>
+<td>✅ <strong>oui</strong> (sortie internet)</td>
+<td>✅ (réseau interne Render)</td>
+</tr>
+</tbody></table>
+<h3>Point d&#39;attention SNI</h3>
+<p>Neon route les connexions par <strong>Server Name Indication</strong> dans le TLS.</p>
+<ul>
+<li><code>psql</code> 16 ✅ et <code>postgres:18-alpine</code> ✅ supportent SNI.</li>
+<li><strong>À valider absolument avant de trancher</strong> : la connexion <strong>PHP/pdo_pgsql</strong>
+de l&#39;API Symfony. Test à faire sur une instance de test, <strong>jamais</strong> en
+modifiant <code>DATABASE_URL</code> de production.</li>
+</ul>
+<pre><code class="language-powershell"># Test SNI depuis la machine (lecture seule)
+docker run --rm -e PGPASSWORD=&lt;mot-de-passe&gt; postgres:18-alpine `
+  psql &quot;&lt;URL_NEON_SSL&gt;&quot; -c &quot;SELECT version();&quot;
+</code></pre>
+<h3>Chaine de confiance</h3>
+<p><code>sslmode=require</code> suffit pour le transport. Pour une vérification d&#39;identité
+stricte : <code>sslmode=verify-full</code> + le racine CA fourni par l&#39;hébergeur.</p>
+<hr>
+<h2>3. Restauration du dump</h2>
+<p><strong>Toujours avec l&#39;image PostgreSQL 18</strong>, jamais le <code>pg_restore</code> 16 local.</p>
+<pre><code class="language-powershell">$d = &#39;C:\Users\jasse\backups\smart-greenhouse&#39;
+$nom = &#39;smart-greenhouse-db_AAAAMMJJ-HHMM_utc.dump&#39;
+$url = &#39;&lt;URL_DE_LA_NOUVELLE_BASE&gt;&#39;      # jamais affichee
+
+# 1. Integrite
+Get-FileHash &quot;$d\$nom&quot; -Algorithm SHA256
+
+# 2. pg_restore --list avant (archive complete ?)
+docker run --rm -v &quot;${d}:/backup:ro&quot; postgres:18-alpine `
+  pg_restore --list &quot;/backup/$nom&quot;
+
+# 3. Restauration
+$url | docker run --rm -i -v &quot;${d}:/backup:ro&quot; postgres:18-alpine `
+  sh -c &#39;read -r U; exec pg_restore --no-owner --no-privileges --dbname=&quot;$U&quot; &quot;/backup/&#39;&quot;$nom&quot;&#39;&quot;&#39;
+</code></pre>
+<blockquote>
+<p>L&#39;URL passe par <strong>stdin</strong>, jamais dans la ligne de commande.</p>
+</blockquote>
+<p><strong>Conditions de réussite :</strong> <code>pg_restore</code> exit <strong>0</strong>, et les avertissements
+du type <code>role … does not exist</code> sont <strong>normaux</strong> grâce à <code>--no-owner</code>.</p>
+<hr>
+<h2>4. Vérification des données</h2>
+<p>Exécuter le script de l&#39;étape 2 adapté, ou la checklist de
+<code>POSTGRESQL_RESTORE_GUIDE.md</code> §4, contre la <strong>nouvelle</strong> base.</p>
+<table>
+<thead>
+<tr>
+<th>Contrôle</th>
+<th>Attendu</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Tables</td>
+<td><strong>6</strong></td>
+</tr>
+<tr>
+<td>Migrations Doctrine</td>
+<td><strong>3</strong></td>
+</tr>
+<tr>
+<td>Contraintes</td>
+<td><strong>42</strong> (6 PK · 5 FK · 3 CHECK · 28 NOT NULL)</td>
+</tr>
+<tr>
+<td>Index</td>
+<td><strong>15</strong></td>
+</tr>
+<tr>
+<td><code>users</code> / <code>devices</code> / <code>sensors</code></td>
+<td><strong>1 / 3 / 12</strong></td>
+</tr>
+<tr>
+<td><code>commands</code></td>
+<td>0</td>
+</tr>
+<tr>
+<td><code>measurements</code></td>
+<td><strong>= <code>MAX(id)</code> du dump de migration</strong></td>
+</tr>
+<tr>
+<td>Relations orphelines</td>
+<td><strong>0 / 5</strong></td>
+</tr>
+<tr>
+<td>SHA-256 du dump</td>
+<td><strong>inchangé après restauration</strong></td>
+</tr>
+</tbody></table>
+<blockquote>
+<p>⚠️ Le compteur <code>measurements</code> sera <strong>inférieur</strong> à la valeur de Render si
+le flux live continue de tourner pendant la fenêtre de migration. C&#39;est
+<strong>normal</strong> : voir §8 pour rattraper l&#39;écart.</p>
+</blockquote>
+<hr>
+<h2>5. Vérification des séquences</h2>
+<pre><code class="language-sql">SELECT &#39;users&#39;, last_value, is_called FROM users_id_seq
+UNION ALL SELECT &#39;devices&#39;,      last_value, is_called FROM devices_id_seq
+UNION ALL SELECT &#39;sensors&#39;,      last_value, is_called FROM sensors_id_seq
+UNION ALL SELECT &#39;measurements&#39;, last_value, is_called FROM measurements_id_seq
+UNION ALL SELECT &#39;commands&#39;,     last_value, is_called FROM commands_id_seq;
+
+SELECT max(id) FROM measurements;
+</code></pre>
+<p><strong>Critère de validation :</strong> pour chaque table,
+<code>prochain id = MAX(id) + 1</code>.</p>
+<ul>
+<li><code>is_called = true</code>  → <code>last_value = MAX(id)</code></li>
+<li><code>is_called = false</code> → <code>last_value = MAX(id) + 1</code></li>
+</ul>
+<p><strong>Si un écart est constaté</strong> : montrer les résultats, obtenir une autorisation,
+puis — <strong>uniquement sur la nouvelle base</strong> :</p>
+<pre><code class="language-sql">SELECT setval(pg_get_serial_sequence(&#39;measurements&#39;, &#39;id&#39;),
+              COALESCE((SELECT MAX(id) FROM measurements), 0) + 1, false);
+</code></pre>
+<p><strong>Jamais sur Render.</strong></p>
+<hr>
+<h2>6. Tests Symfony</h2>
+<p>Sur une <strong>instance de préproduction</strong>, pas en production :</p>
+<pre><code class="language-powershell">cd backend
+php bin/console doctrine:migrations:status       # 3 migrations, toutes appliquees
+php bin/console doctrine:schema:validate         # Mapping + schema OK
+php bin/console cache:clear --env=prod
+</code></pre>
+<ul>
+<li><input disabled="" type="checkbox"> <code>doctrine:migrations:status</code> → <strong>0 migration en attente</strong></li>
+<li><input disabled="" type="checkbox"> <code>doctrine:schema:validate</code> → mapping et schéma <strong>valides</strong></li>
+<li><input disabled="" type="checkbox"> Aucune erreur <code>InvalidPlatformVersion</code></li>
+<li><input disabled="" type="checkbox"> <code>server_version: &#39;16&#39;</code> (<code>doctrine.yaml:14</code>) <strong>inchangé</strong> — Doctrine ne
+sonde pas le serveur, le réglage vaut pour toute version ≥ 16</li>
+</ul>
+<hr>
+<h2>7. Tests des endpoints API</h2>
+<pre><code class="language-powershell"># Sante
+Invoke-RestMethod &#39;https://&lt;API&gt;/api/health&#39;          # database=up
+
+# Authentification
+POST /api/login     -&gt; 200 + JWT
+GET  /api/devices   -&gt; 200, totalItems=3
+GET  /api/sensors   -&gt; 200, totalItems=12
+GET  /api/users     -&gt; 200, totalItems=1
+GET  /api/measurements -&gt; 200
+GET  /api/devices/1/measurements -&gt; 200
+
+# Ancien bug de Content-Type (regression)
+POST /api/measurements  Content-Type: application/json     -&gt; 401 (pas 415/500)
+POST /api/measurements  Content-Type: application/ld+json  -&gt; 401
+POST /api/measurements  Content-Type: text/plain           -&gt; 401 (pas 415)
+POST /api/measurements  sans X-Device-Token                -&gt; 401
+</code></pre>
+<ul>
+<li><input disabled="" type="checkbox"> Toutes les réponses <strong>200/401 attendues</strong>, aucune <strong>500</strong></li>
+<li><input disabled="" type="checkbox"> <code>totalItems</code> = valeurs ci-dessus</li>
+<li><input disabled="" type="checkbox"> Aucun <code>hydra:totalItems</code> (les clés sont <strong><code>totalItems</code></strong> / <strong><code>member</code></strong>)</li>
+</ul>
+<hr>
+<h2>8. Tests Flutter</h2>
+<ul>
+<li><input disabled="" type="checkbox"> Écran de connexion, identifiants pré-remplis</li>
+<li><input disabled="" type="checkbox"> Login → Dashboard : <strong>3 serres</strong> affichées</li>
+<li><input disabled="" type="checkbox"> Détail d&#39;une serre → capteurs (4 par serre)</li>
+<li><input disabled="" type="checkbox"> Historique de mesures chargé</li>
+<li><input disabled="" type="checkbox"> Envoi d&#39;une commande → statut <code>pending</code></li>
+<li><input disabled="" type="checkbox"> Polling toutes les 15 s sans erreur console</li>
+<li><input disabled="" type="checkbox"> APK Android installé et connecté (<code>SmartGreenhouse-1.1.0.apk</code>)</li>
+<li><input disabled="" type="checkbox"> <code>GET /</code> et <code>/api/docs</code> joignables</li>
+</ul>
+<hr>
+<h2>9. Rattrapage du flux live (optionnel mais recommandé)</h2>
+<p>Pendant la fenêtre de migration, le client ESP32/simulateur continue d&#39;écrire
+dans l&#39;<strong>ancienne</strong> base.</p>
+<p><strong>Procédure :</strong></p>
+<ol>
+<li>Couper temporairement l&#39;envoi (si possible), <strong>ou</strong></li>
+<li>Après bascule, rejouer un dernier <code>pg_restore</code> des seules tables
+<code>measurements</code> et <code>devices.last_seen_at</code>, <strong>ou</strong></li>
+<li>Accepter l&#39;écart et le documenter.</li>
+</ol>
+<p><strong>Chaque option doit être présentée et validée avant exécution.</strong></p>
+<hr>
+<h2>10. Mise à jour de <code>DATABASE_URL</code> — ⛔ AUTORISATION OBLIGATOIRE</h2>
+<blockquote>
+<p><strong>Cette étape n&#39;est exécutée que sur ordre exprès.</strong></p>
+</blockquote>
+<h3>Séquence imposée</h3>
+<ol>
+<li>✅ Étapes 1 à 9 <strong>toutes</strong> validées</li>
+<li>✅ Sauvegarde de la base <strong>source</strong> effectuée</li>
+<li>✅ Sauvegarde de la base <strong>cible</strong> effectuée</li>
+<li>✅ <strong>Autorisation explicite obtenue</strong></li>
+<li>⬜ Modification de <code>DATABASE_URL</code> (Dashboard Render → Environment)</li>
+<li>⬜ Redéploiement / restart de l&#39;API</li>
+<li>⬜ Reprise des tests des §7 et §8</li>
+</ol>
+<h3>En cas d&#39;échec</h3>
+<p><strong>Ne pas itérer.</strong> Appliquer §11 (retour arrière) et consigner le problème.</p>
+<hr>
+<h2>11. Procédure de retour arrière</h2>
+<table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>La nouvelle base ne répond pas</td>
+<td><strong>Remettre l&#39;ancienne <code>DATABASE_URL</code></strong> — elle est inchangée et la base Render est <strong>toujours là</strong></td>
+</tr>
+<tr>
+<td>Données manquantes</td>
+<td>Rejouer le dump sur la nouvelle base</td>
+</tr>
+<tr>
+<td>Erreur Doctrine</td>
+<td>Vérifier <code>server_version</code>, puis revenir en arrière</td>
+</tr>
+<tr>
+<td>Timeout / SNI</td>
+<td>basculer sur le <strong>plan B</strong> (Render Starter)</td>
+</tr>
+</tbody></table>
+<p><strong>Garantie :</strong> tant que la validation n&#39;est pas complète, <strong>rien n&#39;est supprimé</strong>
+côté Render. Le retour arrière consiste uniquement à remettre l&#39;ancienne valeur
+de <code>DATABASE_URL</code> et à redémarrer l&#39;API.</p>
+<hr>
+<h2>12. Plan B — Render Starter (~6 $/mois)</h2>
+<p>Si Neon échoue au test de connexion PHP, ou pour le zéro-risque :</p>
+<ol>
+<li>Créer une base <strong>Starter</strong> dans Render, région <strong>Frankfurt</strong></li>
+<li>Restauration du dump (§3)</li>
+<li>Vérifications §4, §5</li>
+<li><code>DATABASE_URL</code> = <strong>Internal URL</strong> → <strong>quasi aucune différence</strong> avec l&#39;existant</li>
+<li>Autorisation puis bascule (§10)</li>
+</ol>
+<p><strong>Avantage :</strong> réseau interne conservé, aucun SNI, aucune exposition publique,
+PITR 3 jours inclus.
+<strong>Inconvénient :</strong> ~6 $/mois.</p>
+<hr>
+<h2>13. Check-list finale de validation</h2>
+<ul>
+<li><input disabled="" type="checkbox"> Nouvelle base créée, même version PostgreSQL (<strong>18.7</strong>)</li>
+<li><input disabled="" type="checkbox"> SSL/SNI validés depuis un client réel <strong>et</strong> depuis PHP</li>
+<li><input disabled="" type="checkbox"> Dump restauré, SHA-256 inchangé</li>
+<li><input disabled="" type="checkbox"> 6 tables · 3 migrations · 42 contraintes · 15 index</li>
+<li><input disabled="" type="checkbox"> Relations orphelines : <strong>0</strong></li>
+<li><input disabled="" type="checkbox"> Séquences cohérentes (<code>MAX(id)+1</code>)</li>
+<li><input disabled="" type="checkbox"> Tests Symfony OK</li>
+<li><input disabled="" type="checkbox"> Tests API OK (y compris les 3 Content-Type)</li>
+<li><input disabled="" type="checkbox"> Tests Flutter + APK OK</li>
+<li><input disabled="" type="checkbox"> Sauvegarde <strong>avant</strong> et <strong>après</strong> la bascule</li>
+<li><input disabled="" type="checkbox"> <code>DATABASE_URL</code> modifiée <strong>avec autorisation</strong></li>
+<li><input disabled="" type="checkbox"> <strong>Base Render non supprimée</strong></li>
+<li><input disabled="" type="checkbox"> Retour arrière testé au moins une fois</li>
+</ul>
+
+<div class="pied">Document généré automatiquement à partir du Markdown source du dépôt <code>docs/</code> — le fichier <code>.md</code> reste la source de vérité.</div>
+</body>
+</html>

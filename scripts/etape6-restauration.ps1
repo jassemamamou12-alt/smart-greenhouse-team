@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   ETAPE 6 — Test de restauration COMPLET dans une base locale independante.
 
@@ -75,11 +75,20 @@ Write-Host '    conteneur pret'
 # --- 2. Restauration ---------------------------------------------------
 Write-Host '[2] pg_restore ...'
 $mount = $Dossier -replace '\\', '/'
-docker run --rm -v "${mount}:/backup:ro" $IMAGE `
+# PGPASSWORD : la restauration se fait en TCP depuis un conteneur jetable
+# vers le conteneur cible. Sans lui, pg_restore ouvre un prompt "Password:"
+# sur stderr et, sous EAP=Stop, PowerShell 5.1 transforme ce stderr en
+# erreur fatale (constate le 07/12/2026). EAP=Continue le temps de
+# l'appel natif : seules les codes de sortie ci-dessous decident de la suite.
+$eapPrec = $ErrorActionPreference
+$ErrorActionPreference = 'Continue'
+docker run --rm -e PGPASSWORD='restore-test-only' -v "${mount}:/backup:ro" $IMAGE `
     pg_restore --no-owner --no-privileges --dbname=$BASE `
     --username=$USER --host=host.docker.internal --port=$PORT "/backup/$Dump" 2>&1 |
     ForEach-Object { "    $_" }
-if ($LASTEXITCODE -ne 0) { throw "pg_restore en echec (exit=$LASTEXITCODE)" }
+$restoreExit = $LASTEXITCODE
+$ErrorActionPreference = $eapPrec
+if ($restoreExit -ne 0) { throw "pg_restore en echec (exit=$restoreExit)" }
 Write-Host '    restauration OK'
 
 # --- 3. Requetes de validation (lecture seule) -------------------------
