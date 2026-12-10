@@ -1,22 +1,23 @@
 # ---------------------------------------------------------------
-# Smart Greenhouse — Render Blueprint
+# Smart Greenhouse — Render Blueprint & Documentation
 #
-# Ce fichier décrit les services Render hébergés par le projet.
-# Il est optionnel : les services créés à la main dans le Dashboard
-# fonctionnent sans lui. Il sert de **documentation as code** et
-# permet de recréer l'environnement en un clic.
+# Ce fichier remplit deux rôles :
+#   1. Source de vérité documentaire pour les 3 services (frontend, api, db).
+#   2. Aide à la recréation manuelle si perte des ressources Dashboard.
 #
-# ⚠️ Le service API (`smart-greenhouse-api`) n'est PAS décrit ici :
-#    il a été créé manuellement dans le Dashboard Render. L'ajouter
-#    risquerait de le recréer en double. Il est documenté plus bas
-#    dans ce fichier, dans le commentaire "API".
+# ⚠️ PRÉCAUTIONS IMPÉRATIVES :
+#   - Les services API et DB existent DEJA dans le Dashboard, créés MANUELLEMENT.
+#   - Tout ajout au Blueprint doit être fait avec EXTREME prudence : Render
+#     risque de les recréer en doublon ( voir section "SYNCHRONISATION / RISQUE
+#     DE DOUBLE CRÉATION" ci-dessous).
+#   - Ne jamais modifier DATABASE_URL, mots de passe ou variables secrètes de prod.
 #
-# Déployer :  Dashboard Render → New → Blueprint → choisir ce repo
+# Déploiement : Dashboard Render → New → Blueprint → choisir ce repo
 # ---------------------------------------------------------------
 
 services:
   # =============================================================
-  # FRONTEND — application Flutter (web)
+  # FRONTEND — application Flutter (web) — Blueprint managed
   # =============================================================
   - type: web
     name: smart-greenhouse-frontend
@@ -25,15 +26,10 @@ services:
     # Branche déployée automatiquement.
     # `autoDeployTrigger: checksPass` = Render ne publie QUE si la CI
     # GitHub est verte : un code cassé n'atteint jamais le navigateur.
-    #
-    # ⚠️ Piège du schéma Render : sur un site statique, `autoDeploy` est un
-    #    BOOLEAN (true/false) et la valeur textuelle (off/commit/checksPass)
-    #    va dans `autoDeployTrigger`. Écrire `autoDeploy: checksPass` fait
-    #    échouer le Blueprint avec "there was an issue".
     branch: development
     autoDeployTrigger: checksPass
 
-    # Build : installe Flutter (pas préinstallé sur Render), analyse,
+    # Build : installe Flutter (non préinstallé sur Render), analyse,
     # teste, puis compile en web. Voir scripts/build-frontend.sh
     buildCommand: bash scripts/build-frontend.sh
 
@@ -69,36 +65,110 @@ services:
         name: X-Content-Type-Options
         value: nosniff
 
-# =============================================================
-# API — service existant, créé MANUELLEMENT dans Render
-# =============================================================
-# Nom        : smart-greenhouse-api
-# Type       : Web Service (Docker)
-# Branche    : main
-# Région     : Frankfurt (eu-central-1)
-# Plan       : Free
-# URL        : https://smart-greenhouse-api-em2b.onrender.com
-# Dockerfile : ./Dockerfile  (à la racine du repo)
-# Port       : $PORT (10000 par défaut sur Render)
+  # =============================================================
+  # API — service existant, créé MANUELLEMENT dans Render
+  # =============================================================
+  # NOTE : ce bloc est documenté à des fins de référence "Infrastructure as Code".
+  # AJOUTER ce service au Blueprint (section "services:" du fichier) risque de
+  # le recréer en doublon dans le Dashboard, car il existe déjà en mode manuel.
+  # Si vous décidez de l'adopter, supprimez d'abord le service manuel
+  # (Dashboard → smart-greenhouse-api → Delete), puis synchronisez le Blueprint.
+  # =============================================================
+  # Nom        : smart-greenhouse-api
+  # Type       : Web Service (Docker)
+  # Branche    : main
+  # Région     : Frankfurt (eu-central-1)
+  # Plan       : Free
+  # Dockerfile : ./Dockerfile  (à la racine du repo)
+  # Port       : $PORT (10000 par défaut sur Render)
+  # HealthCheck: /api/health (GET — voir API.md §5)
+  #
+  # Variables d'environnement (Dashboard → Environment) :
+#   — Ne jamais supprimer ni modifier ces clés en production sans autorisation écrite.
+#   NOMBRE DE CLES : chaque clé est unique ; aucune valeur n'est stockée ici.
+#   Les valeurs doivent être saisies manuellement dans le Dashboard Render
+#   après synchronisation du Blueprint.
 #
-# Variables d'environnement (Dashboard → Environment) :
 #   APP_ENV             = prod
 #   APP_DEBUG           = 0
-#   APP_SECRET          = <généré, jamais commité>
+#   APP_SECRET          = <généré à la clé, jamais commité dans le repo>
 #   DATABASE_URL        = <Internal URL de smart-greenhouse-db>
+#                        → Provient de la "Internal URL" affichée par
+#                          Render pour smart-greenhouse-db (format :
+#                          postgresql://... Sur Render, on y accède via
+#                          Dashboard → DB → Connect → Internal URL).
 #   CORS_ALLOWED_ORIGINS = https://smart-greenhouse-frontend.onrender.com
+#                        → À mettre à jour avec l'URL réelle du frontend
+#                          une fois le Static Site créé (Render génère un nom
+#                          aléatoire du type smart-greenhouse-frontend-xxxx.onrender.com).
+#   JWT_SECRET_KEY      = <chemin vers fichier privé — créé au boot par scripts/start-api.sh>
+#   JWT_PUBLIC_KEY      = <chemin vers fichier public — créé au boot par scripts/start-api.sh>
+#   JWT_PASSPHRASE      = (vide par défaut ; à renseigner si besoin)
+#   APPLICATION_ENV     = prod  (redondant avec APP_ENV, kept for clarity)
 #
-# ⚠️ CORS_ALLOWED_ORIGINS doit être mis à jour avec l'URL RÉELLE du
-#    frontend une fois le Static Site créé (Render génère un nom
-#    aléatoire du type smart-greenhouse-frontend-xxxx.onrender.com).
+# ⚠️ RAPPEL : Les clées JWT (JWT_SECRET_KEY, JWT_PUBLIC_KEY, JWT_PASSPHRASE)
+# sont générées au premier démarrage par scripts/start-api.sh si absentes.
+# Render ne les fournit pas nativement. Les fichiers de clés vivent dans
+# config/jwt/ (ignoré par .gitignore) et sont régénérés à chaque déploiement.
 # =============================================================
 
+  # =============================================================
+  # BASE DE DONNÉES — créée MANUELLEMENT dans Render
+  # =============================================================
+  # NOTE : ce bloc est documenté à des fins de référence "Infrastructure as Code".
+  # AJOUTER cette base au Blueprint risque de la recréer en doublon,
+  # car elle existe déjà en mode manuel. La base expire le 21/12/2026
+  # (plan gratuit) et sera migrée vers Neon avant le 18/12 — il est
+  # donc inutile de la déclarer dans le Blueprint à cette étape.
+  # Si vous décidez de l'adopter, supprimez d'abord la base manuelle
+  # (Dashboard → smart-greenhouse-db → Delete), puis synchronisez le Blueprint.
+  # =============================================================
+  # Nom    : smart-greenhouse-db
+  # Type   : PostgreSQL 18
+  # Région : Frankfurt
+  # Plan   : Free
+  # ⏰ EXPIRE LE 21 DÉCEMBRE 2026 → dump ou upgrade avant cette date.
+  #         → Migration vers Neon prévue avant le 18 décembre 2026.
+  #         → Après migration, mettre à jour la région, le plan et
+  #            DATABASE_URL en conséquence.
+  # =============================================================
+
 # =============================================================
-# BASE DE DONNÉES — créée MANUELLEMENT dans Render
+# SYNCHRONISATION / RISQUE DE DOUBLE CRÉATION
 # =============================================================
-# Nom    : smart-greenhouse-db
-# Type   : PostgreSQL 18
-# Région : Frankfurt
-# Plan   : Free
-# ⏰ EXPIRE LE 21 DÉCEMBRE 2026 → dump ou upgrade avant cette date.
+# Ce fichier sert de documentation as code. Les services API et DB
+# existent déjà dans le Dashboard Render, créés MANUELLEMENT (sans
+# badge "Blueprint managed"). La section ci-dessous explique ce qui est
+# sans risque et ce qui créerait un doublon.
+#
+# ⚡ SANS RISQUE (lecture, mise à jour des commentaires) :
+#   - Lire ce fichier ne touche à rien sur Render.
+#   - Modifier les commentaires (blocs de documentation) est sans danger.
+#   - Les valeurs d'envVars dans la section "envVars:" du frontend
+#     (staticSite) peuvent être mises à jour sans risque de doublon.
+#
+# ⛔ CRÉER UN DOUBON (à éviter tant que les services existent en manuel) :
+#   - Ajouter un bloc `type: web` ou `type: postgres` au tableau `services:`
+#     et exécuter "Dashboard → Blueprint → Sync" risque de créer une ressource
+#     en doublon (ex: smart-greenhouse-api créé deux fois, ou smart-greenhouse-db
+#     créé deux fois). Render ne fusionne pas automatiquement ; il crée une nouvelle
+#     ressource qui peut entrer en conflit avec l'existante.
+#   - Si vous souhaitez adopter le Blueprint pour l'API ou la BDD :
+#     1. Supprimez d'abord le service manuel dans le Dashboard.
+#        • Dashboard → smart-greenhouse-api → Delete (ou "Disconnect from Blueprint")
+#        • Dashboard → smart-greenhouse-db → Delete (ou "Disconnect from Blueprint")
+#     2. Une fois supprimés, synchronisez le Blueprint :
+#        • Dashboard → New → Blueprint → importer ce repo → choisir "Sync"
+#        • Cela recréera les services "proprement" depuis ce fichier.
+#     3. Redéfinissez les variables d'environnement dans le Dashboard
+#        manuellement (les valeurs secrets ne sont PAS dans ce fichier).
+#   - ATTENTION : la base de données smart-greenhouse-db expire le 21/12/2026.
+#     Si vous la supprimez pour la recréer via Blueprint, vous perdrez les données.
+#     Préférez la migration vers Neon (plan payant ou gratuit selon compte) avant le 18/12.
+#
+# ACTION RECOMMANDÉE :
+#   - Pour l'instant, ce fichier ne contient que le frontend en Blueprint managed.
+#   - L'API et la DB restent documentées pour référence et recréation future.
+#   - La migration vers Neon (avant le 18/12/2026) doit être effectuée manuellement
+#     dans le Dashboard, puis DATABASE_URL mise à jour avec la nouvelle Internal URL.
 # =============================================================
