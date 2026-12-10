@@ -26,6 +26,11 @@ services:
     # Branche déployée automatiquement.
     # `autoDeployTrigger: checksPass` = Render ne publie QUE si la CI
     # GitHub est verte : un code cassé n'atteint jamais le navigateur.
+    #
+    # ⚠️ Piège du schéma Render : sur un site statique, `autoDeploy` est un
+    #    BOOLEAN (true/false) et la valeur textuelle (off/commit/checksPass)
+    #    va dans `autoDeployTrigger`. Écrire `autoDeploy: checksPass` fait
+    #    échouer le Blueprint avec "there was an issue".
     branch: development
     autoDeployTrigger: checksPass
 
@@ -71,8 +76,11 @@ services:
   # NOTE : ce bloc est documenté à des fins de référence "Infrastructure as Code".
   # AJOUTER ce service au Blueprint (section "services:" du fichier) risque de
   # le recréer en doublon dans le Dashboard, car il existe déjà en mode manuel.
-  # Si vous décidez de l'adopter, supprimez d'abord le service manuel
-  # (Dashboard → smart-greenhouse-api → Delete), puis synchronisez le Blueprint.
+  # ⛔ NE JAMAIS supprimer smart-greenhouse-api du Dashboard pour "adopter" le Blueprint :
+  #    - suppression = perte de la configuration (variables d'environnement)
+  #      et interruption de la production.
+  #    Tant que le service existe en mode manuel, ce fichier ne fait que
+  #    documenter : NE RIEN ajouter à la section `services:` pour l'API.
   # =============================================================
   # Nom        : smart-greenhouse-api
   # Type       : Web Service (Docker)
@@ -83,6 +91,7 @@ services:
   # Port       : $PORT (10000 par défaut sur Render)
   # HealthCheck: /api/health (GET — voir API.md §5)
   #
+  # URL       : https://smart-greenhouse-api-em2b.onrender.com
   # Variables d'environnement (Dashboard → Environment) :
 #   — Ne jamais supprimer ni modifier ces clés en production sans autorisation écrite.
 #   NOMBRE DE CLES : chaque clé est unique ; aucune valeur n'est stockée ici.
@@ -104,7 +113,7 @@ services:
 #   JWT_SECRET_KEY      = <chemin vers fichier privé — créé au boot par scripts/start-api.sh>
 #   JWT_PUBLIC_KEY      = <chemin vers fichier public — créé au boot par scripts/start-api.sh>
 #   JWT_PASSPHRASE      = (vide par défaut ; à renseigner si besoin)
-#   APPLICATION_ENV     = prod  (redondant avec APP_ENV, kept for clarity)
+
 #
 # ⚠️ RAPPEL : Les clées JWT (JWT_SECRET_KEY, JWT_PUBLIC_KEY, JWT_PASSPHRASE)
 # sont générées au premier démarrage par scripts/start-api.sh si absentes.
@@ -120,8 +129,12 @@ services:
   # car elle existe déjà en mode manuel. La base expire le 21/12/2026
   # (plan gratuit) et sera migrée vers Neon avant le 18/12 — il est
   # donc inutile de la déclarer dans le Blueprint à cette étape.
-  # Si vous décidez de l'adopter, supprimez d'abord la base manuelle
-  # (Dashboard → smart-greenhouse-db → Delete), puis synchronisez le Blueprint.
+  # ⛔ NE JAMAIS supprimer smart-greenhouse-db du Dashboard pour "adopter" le Blueprint :
+  #    - suppression = PERTE DÉFINITIVE des données.
+  #    Inutile de toute façon : la migration vers Neon (avant le 18/12/2026)
+  #    rend cette opération obsolète.
+  #    Tant que la base existe en mode manuel, ce fichier ne fait que
+  #    documenter : NE RIEN ajouter à la section `services:` pour la BDD.
   # =============================================================
   # Nom    : smart-greenhouse-db
   # Type   : PostgreSQL 18
@@ -147,7 +160,7 @@ services:
 #   - Les valeurs d'envVars dans la section "envVars:" du frontend
 #     (staticSite) peuvent être mises à jour sans risque de doublon.
 #
-# ⛔ CRÉER UN DOUBON (à éviter tant que les services existent en manuel) :
+# ⛔ CRÉER UN DOUBLON (à éviter tant que les services existent en manuel) :
 #   - Ajouter un bloc `type: web` ou `type: postgres` au tableau `services:`
 #     et exécuter "Dashboard → Blueprint → Sync" risque de créer une ressource
 #     en doublon (ex: smart-greenhouse-api créé deux fois, ou smart-greenhouse-db
