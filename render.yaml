@@ -166,15 +166,11 @@ services:
 #     en doublon (ex: smart-greenhouse-api créé deux fois, ou smart-greenhouse-db
 #     créé deux fois). Render ne fusionne pas automatiquement ; il crée une nouvelle
 #     ressource qui peut entrer en conflit avec l'existante.
-#   - Si vous souhaitez adopter le Blueprint pour l'API ou la BDD :
-#     1. Supprimez d'abord le service manuel dans le Dashboard.
-#        • Dashboard → smart-greenhouse-api → Delete (ou "Disconnect from Blueprint")
-#        • Dashboard → smart-greenhouse-db → Delete (ou "Disconnect from Blueprint")
-#     2. Une fois supprimés, synchronisez le Blueprint :
-#        • Dashboard → New → Blueprint → importer ce repo → choisir "Sync"
-#        • Cela recréera les services "proprement" depuis ce fichier.
-#     3. Redéfinissez les variables d'environnement dans le Dashboard
-#        manuellement (les valeurs secrets ne sont PAS dans ce fichier).
+#   - Adoption au Blueprint : VOIR les avertissements ⛔ placés plus haut
+#     dans les blocs API et BASE DE DONNÉES. En résumé : aucun de ces deux
+#     services ne doit être supprimé du Dashboard pour être "adopté".
+#   - La migration vers Neon (avant le 18/12/2026) remplace toute tentative
+#     d'adoption pour la base de données.
 #   - ATTENTION : la base de données smart-greenhouse-db expire le 21/12/2026.
 #     Si vous la supprimez pour la recréer via Blueprint, vous perdrez les données.
 #     Préférez la migration vers Neon (plan payant ou gratuit selon compte) avant le 18/12.
@@ -184,4 +180,5 @@ services:
 #   - L'API et la DB restent documentées pour référence et recréation future.
 #   - La migration vers Neon (avant le 18/12/2026) doit être effectuée manuellement
 #     dans le Dashboard, puis DATABASE_URL mise à jour avec la nouvelle Internal URL.
-# =============================================================
+# ============================================================= 
+ 
