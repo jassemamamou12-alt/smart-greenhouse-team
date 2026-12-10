@@ -180,5 +180,4 @@ services:
 #   - L'API et la DB restent documentées pour référence et recréation future.
 #   - La migration vers Neon (avant le 18/12/2026) doit être effectuée manuellement
 #     dans le Dashboard, puis DATABASE_URL mise à jour avec la nouvelle Internal URL.
-# ============================================================= 
- 
+# =============================================================
