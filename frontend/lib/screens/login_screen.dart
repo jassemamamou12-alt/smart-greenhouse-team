@@ -17,8 +17,7 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
-  final TextEditingController _emailControleur =
-      TextEditingController(text: 'amel@example.com');
+  final TextEditingController _emailControleur = TextEditingController();
   final TextEditingController _motDePasseControleur = TextEditingController();
   bool _enCours = false;
   bool _masquerMotDePasse = true;
@@ -53,12 +52,6 @@ class _LoginScreenState extends State<LoginScreen> {
     } else {
       setState(() => _erreur = auth.messageErreur);
     }
-  }
-
-  void _remplirDemo() {
-    _emailControleur.text = 'amel@example.com';
-    _motDePasseControleur.text = 'serre2026';
-    setState(() => _erreur = null);
   }
 
   Widget _cercle(double taille, Color couleur) {
@@ -400,61 +393,6 @@ class _LoginScreenState extends State<LoginScreen> {
                                             ),
                                           ),
                                         ),
-                                ),
-                                const SizedBox(height: 18),
-
-                                // Carte compte demo cliquable
-                                InkWell(
-                                  onTap: _remplirDemo,
-                                  borderRadius: BorderRadius.circular(16),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 14,
-                                      vertical: 12,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      gradient: Palette.doux,
-                                      borderRadius: BorderRadius.circular(16),
-                                      border: Border.all(
-                                        color: Palette.vert.withAlpha(45),
-                                      ),
-                                    ),
-                                    child: Row(
-                                      children: <Widget>[
-                                        Container(
-                                          padding: const EdgeInsets.all(8),
-                                          decoration: BoxDecoration(
-                                            color: Colors.white,
-                                            borderRadius:
-                                                BorderRadius.circular(10),
-                                          ),
-                                          child: const Icon(
-                                            Icons.key_rounded,
-                                            color: Palette.vert,
-                                            size: 18,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 10),
-                                        const Expanded(
-                                          child: Text(
-                                            'Compte démo : amel@example.com\n'
-                                            'Mot de passe : serre2026',
-                                            style: TextStyle(
-                                              fontSize: 12,
-                                              color: Palette.vertProfond,
-                                              fontWeight: FontWeight.w600,
-                                              height: 1.4,
-                                            ),
-                                          ),
-                                        ),
-                                        const Icon(
-                                          Icons.touch_app_rounded,
-                                          size: 18,
-                                          color: Palette.vert,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
                                 ),
                               ],
                             ),
