@@ -21,7 +21,7 @@ class IntroScreen extends StatefulWidget {
 }
 
 class _IntroScreenState extends State<IntroScreen>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   /// Respiration du halo du logo (boucle douce, ~2,4 s).
   late final AnimationController _halo = AnimationController(
     vsync: this,
@@ -56,18 +56,24 @@ class _IntroScreenState extends State<IntroScreen>
             SafeArea(
               child: LayoutBuilder(
                 builder: (BuildContext context, BoxConstraints c) {
+                  final Column contenu = Column(
+                    children: <Widget>[
+                      // Un Spacer a besoin de hauteur bornee : on ne l'utilise
+                      // que si l'ecran est assez grand, sinon on remonte le
+                      // contenu et on laisse le scroll prendre le relais.
+                      if (c.maxHeight >= 720) const Spacer(),
+                      _Marque(halo: _halo),
+                      const SizedBox(height: 34),
+                      _CarteIntro(onCommencer: _commencer),
+                    ],
+                  );
                   return SingleChildScrollView(
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(minHeight: c.maxHeight),
-                      child: Column(
-                        children: <Widget>[
-                          const Spacer(),
-                          _Marque(halo: _halo),
-                          const SizedBox(height: 34),
-                          _CarteIntro(onCommencer: _commencer),
-                        ],
-                      ),
-                    ),
+                    child: c.maxHeight >= 720
+                        ? SizedBox(height: c.maxHeight, child: contenu)
+                        : ConstrainedBox(
+                            constraints: BoxConstraints(minHeight: c.maxHeight),
+                            child: contenu,
+                          ),
                   );
                 },
               ),

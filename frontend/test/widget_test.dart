@@ -174,7 +174,11 @@ class _FakeApiClient implements ApiClient {
 const String _email = 'amel@example.com';
 const String _motDePasse = 'serre2026';
 
-Future<void> _pump(WidgetTester tester, {ApiClient? api}) async {
+Future<void> _pump(
+  WidgetTester tester, {
+  ApiClient? api,
+  bool intro = false,
+}) async {
   tester.view.physicalSize = const Size(1080, 2400);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
@@ -182,7 +186,7 @@ Future<void> _pump(WidgetTester tester, {ApiClient? api}) async {
     SmartGreenhouseApp(
       apiClient: api ?? _FakeApiClient(),
       // L'ecran d'entree est purement visuel : on va directement au login.
-      introActivee: false,
+      introActivee: intro,
     ),
   );
 }
@@ -201,6 +205,23 @@ void main() {
     await _pump(tester);
 
     expect(find.text('Smart Greenhouse'), findsOneWidget);
+    expect(find.byType(LoginScreen), findsOneWidget);
+    expect(find.text('Se connecter'), findsOneWidget);
+  });
+
+  testWidgets('ecran d’entree : presentation puis acces a la connexion',
+      (WidgetTester tester) async {
+    await _pump(tester, intro: true);
+    await _stabiliser(tester);
+
+    expect(find.text('Smart Greenhouse'), findsOneWidget);
+    expect(find.text('Temps réel'), findsOneWidget);
+    expect(find.text('Commencer'), findsOneWidget);
+    expect(find.byType(LoginScreen), findsNothing);
+
+    await tester.tap(find.text('Commencer'));
+    await _stabiliser(tester);
+
     expect(find.byType(LoginScreen), findsOneWidget);
     expect(find.text('Se connecter'), findsOneWidget);
   });
