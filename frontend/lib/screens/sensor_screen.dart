@@ -6,6 +6,7 @@ import '../models/sensor.dart';
 import '../providers/devices_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/capteurs.dart';
+import '../widgets/effets.dart';
 import '../widgets/etat_vide.dart';
 import '../widgets/graphiques.dart';
 import '../widgets/section_titre.dart';
@@ -82,8 +83,8 @@ class SensorScreen extends StatelessWidget {
                 ),
                 onPressed: () => Navigator.push(
                   context,
-                  MaterialPageRoute<void>(
-                    builder: (_) => MeasurementScreen(
+                  RouteGlissement<void>(
+                    page: MeasurementScreen(
                       deviceId: deviceId,
                       sensor: sensor,
                     ),
@@ -100,185 +101,209 @@ class SensorScreen extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
                 children: <Widget>[
                   // Panneau jauge circulaire hero
-                  Panneau(
-                    padding: const EdgeInsets.fromLTRB(18, 22, 18, 20),
-                    enfant: Column(
-                      children: <Widget>[
-                        JaugeSeuil(
-                          valeur: derniere.value,
-                          min: seuil?.min ?? mini,
-                          max: seuil?.max ?? maxi,
-                          couleur: couleur,
-                          enfant: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: <Widget>[
-                              Container(
-                                padding: const EdgeInsets.all(8),
-                                decoration: BoxDecoration(
-                                  color: couleur.withAlpha(22),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: Icon(
-                                  iconePourCapteur(sensor.type),
-                                  size: 26,
-                                  color: couleur,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                '${derniere.value.toStringAsFixed(1)} ${sensor.unit}',
-                                style: TextStyle(
-                                  fontSize: 30,
-                                  fontWeight: FontWeight.w800,
-                                  color: couleur,
-                                  letterSpacing: -0.8,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              const Text(
-                                'Dernière valeur reçue',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: Palette.brume,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        PastilleEtat(
-                          libelle: messagePourEtat(sensor.type, etat),
-                          couleur: couleur,
-                          icone: iconePourEtat(etat),
-                        ),
-                        if (seuil != null) ...<Widget>[
-                          const SizedBox(height: 18),
-                          BandeauSeuil(
-                            min: seuil.min,
-                            max: seuil.max,
+                  Apparition(
+                    child: Panneau(
+                      padding: const EdgeInsets.fromLTRB(18, 22, 18, 20),
+                      enfant: Column(
+                        children: <Widget>[
+                          JaugeSeuil(
                             valeur: derniere.value,
+                            min: seuil?.min ?? mini,
+                            max: seuil?.max ?? maxi,
                             couleur: couleur,
-                            libelle: 'Plage normale : ${seuil.plage}',
+                            enfant: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: <Widget>[
+                                Container(
+                                  padding: const EdgeInsets.all(8),
+                                  decoration: BoxDecoration(
+                                    color: couleur.withAlpha(22),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Icon(
+                                    iconePourCapteur(sensor.type),
+                                    size: 26,
+                                    color: couleur,
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                ChiffreAnime(
+                                  valeur: derniere.value,
+                                  unite: sensor.unit,
+                                  style: TextStyle(
+                                    fontSize: 30,
+                                    fontWeight: FontWeight.w800,
+                                    color: couleur,
+                                    letterSpacing: -0.8,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                const Text(
+                                  'Dernière valeur reçue',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: Palette.brume,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
+                          const SizedBox(height: 10),
+                          PastilleEtat(
+                            libelle: messagePourEtat(sensor.type, etat),
+                            couleur: couleur,
+                            icone: iconePourEtat(etat),
+                          ),
+                          if (seuil != null) ...<Widget>[
+                            const SizedBox(height: 18),
+                            BandeauSeuil(
+                              min: seuil.min,
+                              max: seuil.max,
+                              valeur: derniere.value,
+                              couleur: couleur,
+                              libelle: 'Plage normale : ${seuil.plage}',
+                            ),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
                   ),
 
                   // 3 statistiques
                   const SizedBox(height: 6),
-                  Row(
-                    children: <Widget>[
-                      Expanded(
-                        child: _CarteStatistique(
-                          libelle: 'Min',
-                          valeur: '${mini.toStringAsFixed(1)} ${sensor.unit}',
-                          icone: Icons.south_east_rounded,
-                          couleur: Palette.ciel,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: _CarteStatistique(
-                          libelle: 'Moyenne',
-                          valeur: '${moyenne.toStringAsFixed(1)} ${sensor.unit}',
-                          sousInfo: '$signeDelta${delta.toStringAsFixed(1)} vs act.',
-                          icone: Icons.analytics_outlined,
-                          couleur: Palette.vert,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: _CarteStatistique(
-                          libelle: 'Max',
-                          valeur: '${maxi.toStringAsFixed(1)} ${sensor.unit}',
-                          icone: Icons.north_east_rounded,
-                          couleur: Palette.ambre,
-                        ),
-                      ),
-                    ],
-                  ),
-
-                  // Courbe interactive sur 2 heures
-                  const SectionTitre(
-                    titre: 'Tendance sur 2 heures',
-                    sousTitre: 'Touchez ou glissez sur la courbe pour inspecter',
-                  ),
-                  Panneau(
-                    enfant: GraphiqueCourbe(
-                      valeurs:
-                          mesures.map((Measurement m) => m.value).toList(),
-                      etiquettes:
-                          mesures.map((Measurement m) => _heure(m.measuredAt)).toList(),
-                      unite: sensor.unit,
-                      couleur: couleurCourbe,
-                      seuilMin: seuil?.min,
-                      seuilMax: seuil?.max,
-                    ),
-                  ),
-
-                  // Conseil agronomique
-                  const SectionTitre(titre: 'Recommandation'),
-                  Panneau(
-                    degrade: etat == EtatMesure.normale
-                        ? Palette.doux
-                        : Palette.chaud,
-                    bordureCouleur: couleur.withAlpha(70),
-                    enfant: Row(
+                  Apparition(
+                    delai: 60,
+                    child: Row(
                       children: <Widget>[
-                        Container(
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          child: Icon(
-                            etat == EtatMesure.normale
-                                ? Icons.tips_and_updates_rounded
-                                : Icons.spa_rounded,
-                            color: couleur,
-                            size: 22,
+                        Expanded(
+                          child: _CarteStatistique(
+                            libelle: 'Min',
+                            valeur: '${mini.toStringAsFixed(1)} ${sensor.unit}',
+                            icone: Icons.south_east_rounded,
+                            couleur: Palette.ciel,
                           ),
                         ),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: 8),
                         Expanded(
-                          child: Text(
-                            conseilPourEtat(sensor.type, etat),
-                            style: const TextStyle(
-                              fontSize: 13.5,
-                              color: Palette.encre,
-                              fontWeight: FontWeight.w600,
-                              height: 1.4,
-                            ),
+                          child: _CarteStatistique(
+                            libelle: 'Moyenne',
+                            valeur:
+                                '${moyenne.toStringAsFixed(1)} ${sensor.unit}',
+                            sousInfo: '$signeDelta${delta.toStringAsFixed(1)} vs act.',
+                            icone: Icons.analytics_outlined,
+                            couleur: Palette.vert,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: _CarteStatistique(
+                            libelle: 'Max',
+                            valeur: '${maxi.toStringAsFixed(1)} ${sensor.unit}',
+                            icone: Icons.north_east_rounded,
+                            couleur: Palette.ambre,
                           ),
                         ),
                       ],
                     ),
                   ),
 
-                  const SizedBox(height: 14),
-                  SizedBox(
-                    width: double.infinity,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: Palette.action,
-                        borderRadius: BorderRadius.circular(18),
-                        boxShadow: ombreGlow(Palette.vert, alpha: 60, flou: 14),
+                  // Courbe interactive sur 2 heures
+                  Apparition(
+                    delai: 130,
+                    child: const SectionTitre(
+                      titre: 'Tendance sur 2 heures',
+                      sousTitre: 'Touchez ou glissez sur la courbe pour inspecter',
+                    ),
+                  ),
+                  Apparition(
+                    delai: 160,
+                    child: Panneau(
+                      enfant: GraphiqueCourbe(
+                        valeurs:
+                            mesures.map((Measurement m) => m.value).toList(),
+                        etiquettes: mesures
+                            .map((Measurement m) => _heure(m.measuredAt))
+                            .toList(),
+                        unite: sensor.unit,
+                        couleur: couleurCourbe,
+                        seuilMin: seuil?.min,
+                        seuilMax: seuil?.max,
                       ),
-                      child: FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: Colors.transparent,
-                          shadowColor: Colors.transparent,
+                    ),
+                  ),
+
+                  // Conseil agronomique
+                  Apparition(
+                    delai: 230,
+                    child: const SectionTitre(titre: 'Recommandation'),
+                  ),
+                  Apparition(
+                    delai: 260,
+                    child: Panneau(
+                      degrade: etat == EtatMesure.normale
+                          ? Palette.doux
+                          : Palette.chaud,
+                      bordureCouleur: couleur.withAlpha(70),
+                      enfant: Row(
+                        children: <Widget>[
+                          Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: Icon(
+                              etat == EtatMesure.normale
+                                  ? Icons.tips_and_updates_rounded
+                                  : Icons.spa_rounded,
+                              color: couleur,
+                              size: 22,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              conseilPourEtat(sensor.type, etat),
+                              style: const TextStyle(
+                                fontSize: 13.5,
+                                color: Palette.encre,
+                                fontWeight: FontWeight.w600,
+                                height: 1.4,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+
+                  const SizedBox(height: 14),
+                  Apparition(
+                    delai: 330,
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: Palette.action,
+                          borderRadius: BorderRadius.circular(18),
+                          boxShadow:
+                              ombreGlow(Palette.vert, alpha: 60, flou: 14),
                         ),
-                        icon: const Icon(Icons.history_rounded),
-                        label: const Text('Voir l’historique'),
-                        onPressed: () => Navigator.push(
-                          context,
-                          MaterialPageRoute<void>(
-                            builder: (_) => MeasurementScreen(
-                              deviceId: deviceId,
-                              sensor: sensor,
+                        child: FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: Colors.transparent,
+                            shadowColor: Colors.transparent,
+                          ),
+                          icon: const Icon(Icons.history_rounded),
+                          label: const Text('Voir l’historique'),
+                          onPressed: () => Navigator.push(
+                            context,
+                            RouteGlissement<void>(
+                              page: MeasurementScreen(
+                                deviceId: deviceId,
+                                sensor: sensor,
+                              ),
                             ),
                           ),
                         ),

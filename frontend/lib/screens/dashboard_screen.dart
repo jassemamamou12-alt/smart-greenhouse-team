@@ -13,9 +13,11 @@ import '../theme/app_theme.dart';
 import '../widgets/badge_statut_api.dart';
 import '../widgets/capteurs.dart';
 import '../widgets/carte_appareil.dart';
+import '../widgets/effets.dart';
 import '../widgets/etat_vide.dart';
 import '../widgets/graphiques.dart';
 import '../widgets/section_titre.dart';
+import '../widgets/squelette.dart';
 import 'device_details_screen.dart';
 import 'sensor_screen.dart';
 
@@ -34,36 +36,39 @@ class DashboardScreen extends StatefulWidget {
 class _DashboardScreenState extends State<DashboardScreen> {
   ApiStatus _statusApi = ApiStatus.unknown;
   int? _serreSelectionneeId;
-  Timer? _timerRafraichissement;
+  Timer? _timerSanteApi;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      // Les donnees sont rafraichies en arriere-plan par le polling du
+      // DevicesProvider (2 s avec commande en attente, ~14 s sinon).
       context.read<DevicesProvider>().charger();
-      _verifierApi();
+      _verifierApi(premierAppel: true);
     });
-    _timerRafraichissement = Timer.periodic(
-      const Duration(seconds: 15),
-      (_) {
-        if (!mounted) return;
-        context.read<DevicesProvider>().rafraichirSilencieusement();
-      },
-    );
+    // Le badge « API en ligne » est reverifie chaque minute : apres un
+    // cold start Render il peut changer sans qu'on recharge l'ecran.
+    _timerSanteApi = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (mounted) _verifierApi();
+    });
   }
 
   @override
   void dispose() {
-    _timerRafraichissement?.cancel();
+    _timerSanteApi?.cancel();
     super.dispose();
   }
 
-  Future<void> _verifierApi() async {
-    setState(() => _statusApi = ApiStatus.checking);
+  Future<void> _verifierApi({bool premierAppel = false}) async {
+    if (premierAppel) setState(() => _statusApi = ApiStatus.checking);
     final bool ok = await context.read<ApiClient>().checkHealth();
     if (!mounted) return;
-    setState(() => _statusApi = ok ? ApiStatus.online : ApiStatus.offline);
+    final ApiStatus suivant = ok ? ApiStatus.online : ApiStatus.offline;
+    // Uniquement si le statut change : evite un clignotement
+    // « Connexion... » a chaque minute.
+    if (suivant != _statusApi) setState(() => _statusApi = suivant);
   }
 
   @override
@@ -76,22 +81,23 @@ class _DashboardScreenState extends State<DashboardScreen> {
         builder: (BuildContext context, DevicesProvider provider, _) {
           return Column(
             children: <Widget>[
-              _HeroDashboard(
-                nomUtilisateur: auth.utilisateur?.nom,
-                statusApi: _statusApi,
-                onReverifier: _verifierApi,
-                onReglages: () => Navigator.pushNamed(context, '/settings'),
-                nombreAppareils: provider.devices.length,
-                nombreActifs: provider.nombreAppareilsActifs(),
-                onTapFlotte: () => Navigator.pushNamed(context, '/devices'),
+              Apparition(
+                child: _HeroDashboard(
+                  nomUtilisateur: auth.utilisateur?.nom,
+                  statusApi: _statusApi,
+                  onReverifier: _verifierApi,
+                  onReglages: () =>
+                      Navigator.pushNamed(context, '/settings'),
+                  nombreAppareils: provider.devices.length,
+                  nombreActifs: provider.nombreAppareilsActifs(),
+                  onTapFlotte: () => Navigator.pushNamed(context, '/devices'),
+                ),
               ),
               Expanded(
                 child: switch (provider.etat) {
                   ChargementEtat.initial ||
                   ChargementEtat.enCours =>
-                    const Center(
-                      child: CircularProgressIndicator(color: Palette.vert),
-                    ),
+                    const Center(child: SqueletteCartes()),
                   ChargementEtat.erreur => EtatVide(
                       icone: Icons.cloud_off_rounded,
                       message: provider.messageErreur ?? 'Erreur inconnue',
@@ -353,7 +359,7 @@ class _ContenuDashboard extends StatelessWidget {
   final Future<void> Function() onActualiserTout;
 
   List<Device> get _serresActives =>
-      provider.devices.where((Device d) => d.isActive).toList();
+      provider.devices.where((Device d) => d.enLigne).toList();
 
   Device? get _serrePrincipale {
     if (serreSelectionneeId != null) {
@@ -385,33 +391,39 @@ class _ContenuDashboard extends StatelessWidget {
 
     return RefreshIndicator(
       color: Palette.vert,
-      onRefresh: onActualiserTout,
+      // Rafraichissement silencieux : le polling du provider tourne deja
+      // en arriere-plan, pas besoin d'afficher le squelette de chargement.
+      onRefresh: () => provider.rafraichirSilencieusement(),
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
         children: <Widget>[
           // Bandeau d'alerte agronomique s'il y a un seuil depasse
           if (alerte != null)
-            _BandeauAlerte(
-              device: alerte.device,
-              measurement: alerte.measurement,
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute<void>(
-                  builder: (_) =>
-                      DeviceDetailsScreen(deviceId: alerte.device.id),
+            Apparition(
+              child: _BandeauAlerte(
+                device: alerte.device,
+                measurement: alerte.measurement,
+                onTap: () => Navigator.push(
+                  context,
+                  RouteGlissement<void>(
+                    page: DeviceDetailsScreen(deviceId: alerte.device.id),
+                  ),
                 ),
               ),
             ),
 
           if (serre != null && dernieres.isNotEmpty) ...<Widget>[
-            SectionTitre(
-              titre: 'Dernières mesures — ${serre.name}',
-              sousTitre: serre.location ?? 'Suivi temps réel des capteurs',
-              action: 'Détails',
-              onAction: () => Navigator.push(
-                context,
-                MaterialPageRoute<void>(
-                  builder: (_) => DeviceDetailsScreen(deviceId: serre.id),
+            Apparition(
+              delai: 60,
+              child: SectionTitre(
+                titre: 'Dernières mesures — ${serre.name}',
+                sousTitre: serre.location ?? 'Suivi temps réel des capteurs',
+                action: 'Détails',
+                onAction: () => Navigator.push(
+                  context,
+                  RouteGlissement<void>(
+                    page: DeviceDetailsScreen(deviceId: serre.id),
+                  ),
                 ),
               ),
             ),
@@ -477,11 +489,14 @@ class _ContenuDashboard extends StatelessWidget {
             ),
           ],
 
-          SectionTitre(
-            titre: 'Appareils',
-            sousTitre: 'Touchez une serre pour piloter l’arrosage',
-            action: 'Tout voir',
-            onAction: () => Navigator.pushNamed(context, '/devices'),
+          Apparition(
+            delai: 140,
+            child: SectionTitre(
+              titre: 'Appareils',
+              sousTitre: 'Touchez une serre pour piloter l’arrosage',
+              action: 'Tout voir',
+              onAction: () => Navigator.pushNamed(context, '/devices'),
+            ),
           ),
           if (provider.devices.isEmpty)
             EtatVide(
@@ -492,19 +507,25 @@ class _ContenuDashboard extends StatelessWidget {
               onReessayer: onActualiserTout,
             )
           else
-            for (final Device device in provider.devices)
-              CarteAppareil(
-              device: device,
-              commandeEnAttente: provider.aCommandeEnAttente(device.id),
-              dernieresMesures:
-                  device.isActive ? provider.dernieresValeurs(device.id) : const <Measurement>[],
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute<void>(
-                  builder: (_) => DeviceDetailsScreen(deviceId: device.id),
+            for (final MapEntry<int, Device> entree
+                in provider.devices.asMap().entries)
+              Apparition(
+                delai: 190 + (entree.key > 3 ? 3 : entree.key) * 70,
+                child: CarteAppareil(
+                  device: entree.value,
+                  commandeEnAttente:
+                      provider.aCommandeEnAttente(entree.value.id),
+                  dernieresMesures: entree.value.enLigne
+                      ? provider.dernieresValeurs(entree.value.id)
+                      : const <Measurement>[],
+                  onTap: () => Navigator.push(
+                    context,
+                    RouteGlissement<void>(
+                      page: DeviceDetailsScreen(deviceId: entree.value.id),
+                    ),
+                  ),
                 ),
               ),
-            ),
         ],
       ),
     );

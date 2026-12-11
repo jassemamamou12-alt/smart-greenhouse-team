@@ -9,6 +9,7 @@ import 'screens/login_screen.dart';
 import 'screens/settings_screen.dart';
 import 'services/api_client.dart';
 import 'theme/app_theme.dart';
+import 'widgets/effets.dart';
 
 void main() {
   runApp(const SmartGreenhouseApp());
@@ -56,11 +57,18 @@ class _SmartGreenhouseAppState extends State<SmartGreenhouseApp> {
         debugShowCheckedModeBanner: false,
         theme: AppTheme.claire(),
         initialRoute: '/login',
-        routes: <String, WidgetBuilder>{
-          '/login': (_) => const LoginScreen(),
-          '/dashboard': (_) => const DashboardScreen(),
-          '/devices': (_) => const DeviceListScreen(),
-          '/settings': (_) => const SettingsScreen(),
+        // Toutes les navigations passent par la transition maison
+        // (fondu + glissement) definie dans `widgets/effets.dart`.
+        onGenerateRoute: (RouteSettings settings) {
+          final Widget? page = switch (settings.name) {
+            '/login' => const LoginScreen(),
+            '/dashboard' => const DashboardScreen(),
+            '/devices' => const DeviceListScreen(),
+            '/settings' => const SettingsScreen(),
+            _ => null,
+          };
+          if (page == null) return null;
+          return RouteGlissement<dynamic>(page: page, settings: settings);
         },
       ),
     );

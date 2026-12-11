@@ -8,6 +8,7 @@ import '../models/sensor.dart';
 import '../providers/devices_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/capteurs.dart';
+import '../widgets/effets.dart';
 import '../widgets/etat_vide.dart';
 import '../widgets/graphiques.dart';
 import '../widgets/section_titre.dart';
@@ -43,7 +44,7 @@ class DeviceDetailsScreen extends StatelessWidget {
     }
 
     final List<Measurement> dernieres =
-        device.isActive ? provider.dernieresValeurs(device.id) : <Measurement>[];
+        device.enLigne ? provider.dernieresValeurs(device.id) : <Measurement>[];
     final int alertes = dernieres
         .where(
           (Measurement m) =>
@@ -70,17 +71,13 @@ class DeviceDetailsScreen extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
-                  Container(
-                    width: 8,
-                    height: 8,
-                    decoration: BoxDecoration(
-                      color: device.isActive ? Palette.lime : Colors.white60,
-                      shape: BoxShape.circle,
-                    ),
+                  PastilleRespirante(
+                    couleur: device.enLigne ? Palette.lime : Colors.white60,
+                    actif: device.enLigne,
                   ),
                   const SizedBox(width: 6),
                   Text(
-                    device.isActive ? 'Actif' : 'Inactif',
+                    device.enLigne ? 'En ligne' : 'Hors ligne',
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 12,
@@ -121,58 +118,74 @@ class DeviceDetailsScreen extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
               children: <Widget>[
                 // Carte informations techniques
-                Panneau(
-                  enfant: Column(
-                    children: <Widget>[
-                      _LigneInfo(
-                        icone: Icons.place_outlined,
-                        libelle: 'Emplacement',
-                        valeur: device.location ?? 'non renseigné',
-                      ),
-                      const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 10),
-                        child: Divider(),
-                      ),
-                      _LigneInfo(
-                        icone: Icons.power_settings_new_rounded,
-                        libelle: 'État',
-                        valeur: device.isActive ? 'actif' : 'inactif',
-                        couleurValeur:
-                            device.isActive ? Palette.vert : Palette.corail,
-                      ),
-                      const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 10),
-                        child: Divider(),
-                      ),
-                      _LigneInfo(
-                        icone: Icons.schedule_rounded,
-                        libelle: 'Dernière connexion',
-                        valeur: device.lastSeenAt
-                                ?.toLocal()
-                                .toString()
-                                .substring(0, 16) ??
-                            'jamais',
-                      ),
-                    ],
+                Apparition(
+                  child: Panneau(
+                    enfant: Column(
+                      children: <Widget>[
+                        _LigneInfo(
+                          icone: Icons.place_outlined,
+                          libelle: 'Emplacement',
+                          valeur: device.location ?? 'non renseigné',
+                        ),
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 10),
+                          child: Divider(),
+                        ),
+                        _LigneInfo(
+                          icone: Icons.power_settings_new_rounded,
+                          libelle: 'État',
+                          valeur: device.enLigne ? 'en ligne' : 'hors ligne',
+                          couleurValeur:
+                              device.enLigne ? Palette.vert : Palette.corail,
+                        ),
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 10),
+                          child: Divider(),
+                        ),
+                        _LigneInfo(
+                          icone: Icons.schedule_rounded,
+                          libelle: 'Dernière connexion',
+                          valeur: device.lastSeenAt
+                                  ?.toLocal()
+                                  .toString()
+                                  .substring(0, 16) ??
+                              'jamais',
+                        ),
+                      ],
+                    ),
                   ),
                 ),
 
                 if (device.sensors.isNotEmpty) ...<Widget>[
-                  const SectionTitre(
-                    titre: 'Pilotage à distance',
-                    sousTitre: 'Pompe d’irrigation et éclairage horticole',
+                  Apparition(
+                    delai: 60,
+                    child: const SectionTitre(
+                      titre: 'Pilotage à distance',
+                      sousTitre: 'Pompe d’irrigation et éclairage horticole',
+                    ),
                   ),
-                  _CarteCommandes(device: device),
+                  Apparition(
+                    delai: 100,
+                    child: _CarteCommandes(device: device),
+                  ),
 
-                  const SectionTitre(
-                    titre: 'Capteurs',
-                    sousTitre: 'Touchez un capteur pour analyser sa courbe',
+                  Apparition(
+                    delai: 140,
+                    child: const SectionTitre(
+                      titre: 'Capteurs',
+                      sousTitre: 'Touchez un capteur pour analyser sa courbe',
+                    ),
                   ),
-                  for (final Sensor sensor in device.sensors)
-                    _CarteCapteur(
-                      device: device,
-                      sensor: sensor,
-                      mesures: provider.mesures(device.id, sensor.type),
+                  for (final MapEntry<int, Sensor> entree
+                      in device.sensors.asMap().entries)
+                    Apparition(
+                      delai: 180 + (entree.key > 4 ? 4 : entree.key) * 50,
+                      child: _CarteCapteur(
+                        device: device,
+                        sensor: entree.value,
+                        mesures:
+                            provider.mesures(device.id, entree.value.type),
+                      ),
                     ),
                 ] else ...<Widget>[
                   const SizedBox(height: 12),
@@ -388,8 +401,8 @@ class _CarteCapteur extends StatelessWidget {
           ),
           onTap: () => Navigator.push(
             context,
-            MaterialPageRoute<void>(
-              builder: (_) => SensorScreen(
+            RouteGlissement<void>(
+              page: SensorScreen(
                 deviceId: device.id,
                 sensor: sensor,
               ),
@@ -415,6 +428,34 @@ class _CarteCommandesState extends State<_CarteCommandes> {
   bool _envoiEnCours = false;
   int _dureeSecondes = 300;
   bool _ledActive = false;
+
+  /// `true` des que l'utilisateur a bouge l'interrupteur LED (l'etat
+  /// affiche suit alors le geste immediatement, sans attendre l'accuse).
+  bool _ledTouchee = false;
+
+  /// Etat physique courant (servo / LED) derive du journal des commandes :
+  /// la derniere commande non echouee fait foi (journal du plus ancien
+  /// au plus recent, donc parcours inverse).
+  ({bool robinet, bool led}) _etatActionneurs(List<Command> commandes) {
+    bool robinet = false;
+    bool led = false;
+    bool robinetTrouve = false;
+    bool ledTrouve = false;
+    for (final Command c in commandes.reversed) {
+      if (c.estEchouee) continue;
+      if (!robinetTrouve &&
+          (c.actuator == 'pump' || c.actuator == 'servo')) {
+        robinet = c.action == 'on';
+        robinetTrouve = true;
+      }
+      if (!ledTrouve && c.actuator == 'led') {
+        led = c.action == 'on';
+        ledTrouve = true;
+      }
+      if (robinetTrouve && ledTrouve) break;
+    }
+    return (robinet: robinet, led: led);
+  }
 
   static const List<(int secondes, String label)> _durees =
       <(int, String)>[
@@ -458,6 +499,10 @@ class _CarteCommandesState extends State<_CarteCommandes> {
     final DevicesProvider provider = context.watch<DevicesProvider>();
     final List<Command> commandes = provider.commandesDe(widget.device.id);
 
+    // Etat physique courant (servo + LED) et affichage LED optimiste.
+    final ({bool robinet, bool led}) etat = _etatActionneurs(commandes);
+    final bool ledAffichee = _ledTouchee ? _ledActive : etat.led;
+
     return Panneau(
       enfant: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -500,6 +545,32 @@ class _CarteCommandesState extends State<_CarteCommandes> {
           ),
           const SizedBox(height: 14),
 
+          // --- Etat physique des actionneurs (servo + LED) ---
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: _EtatActionneur(
+                  actif: etat.robinet,
+                  icone: Icons.water_drop_rounded,
+                  libelle: 'Robinet (servo)',
+                  sousLibelle: etat.robinet ? 'Ouvert · 180°' : 'Fermé · 0°',
+                  couleur: Palette.vert,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _EtatActionneur(
+                  actif: ledAffichee,
+                  icone: Icons.lightbulb_rounded,
+                  libelle: 'LED horticole',
+                  sousLibelle: ledAffichee ? 'Allumée' : 'Éteinte',
+                  couleur: Palette.ambre,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+
           // Selecteur de duree
           Row(
             children: <Widget>[
@@ -518,30 +589,32 @@ class _CarteCommandesState extends State<_CarteCommandes> {
                   child: Row(
                     children: <Widget>[
                       for (final (int sec, String lbl) in _durees) ...<Widget>[
-                        GestureDetector(
-                          onTap: () => setState(() => _dureeSecondes = sec),
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 180),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 11,
-                              vertical: 6,
-                            ),
-                            decoration: BoxDecoration(
-                              color: _dureeSecondes == sec
-                                  ? Palette.vertProfond
-                                  : Palette.sable,
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Text(
-                              lbl,
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: _dureeSecondes == sec
-                                    ? Colors.white
-                                    : Palette.encre,
-                              ),
-                            ),
+                        Appui(
+                          child: GestureDetector(
+                                                    onTap: () => setState(() => _dureeSecondes = sec),
+                                                    child: AnimatedContainer(
+                                                      duration: const Duration(milliseconds: 180),
+                                                      padding: const EdgeInsets.symmetric(
+                                                        horizontal: 11,
+                                                        vertical: 6,
+                                                      ),
+                                                      decoration: BoxDecoration(
+                                                        color: _dureeSecondes == sec
+                                                            ? Palette.vertProfond
+                                                            : Palette.sable,
+                                                        borderRadius: BorderRadius.circular(999),
+                                                      ),
+                                                      child: Text(
+                                                        lbl,
+                                                        style: TextStyle(
+                                                          fontSize: 12,
+                                                          fontWeight: FontWeight.w700,
+                                                          color: _dureeSecondes == sec
+                                                              ? Colors.white
+                                                              : Palette.encre,
+                                                        ),
+                                                      ),
+                                                    ),
                           ),
                         ),
                         const SizedBox(width: 6),
@@ -566,23 +639,27 @@ class _CarteCommandesState extends State<_CarteCommandes> {
                           child: CircularProgressIndicator(color: Palette.vert),
                         ),
                       )
-                    : DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: Palette.action,
-                          borderRadius: BorderRadius.circular(16),
-                          boxShadow: ombreGlow(Palette.vert, alpha: 60, flou: 12),
-                        ),
-                        child: FilledButton.icon(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: Colors.transparent,
-                            shadowColor: Colors.transparent,
+                    : Appui(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: Palette.action,
+                            borderRadius: BorderRadius.circular(16),
+                            boxShadow:
+                                ombreGlow(Palette.vert, alpha: 60, flou: 12),
                           ),
-                          icon: const Icon(Icons.water_drop_rounded, size: 18),
-                          label: const Text('Arroser maintenant'),
-                          onPressed: () => _creer(
-                            actuator: 'pump',
-                            action: 'on',
-                            durationSeconds: _dureeSecondes,
+                          child: FilledButton.icon(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: Colors.transparent,
+                              shadowColor: Colors.transparent,
+                            ),
+                            icon:
+                                const Icon(Icons.water_drop_rounded, size: 18),
+                            label: const Text('Arroser maintenant'),
+                            onPressed: () => _creer(
+                              actuator: 'pump',
+                              action: 'on',
+                              durationSeconds: _dureeSecondes,
+                            ),
                           ),
                         ),
                       ),
@@ -590,16 +667,18 @@ class _CarteCommandesState extends State<_CarteCommandes> {
               const SizedBox(width: 8),
               Expanded(
                 flex: 2,
-                child: OutlinedButton.icon(
-                  icon: const Icon(Icons.stop_rounded, size: 18),
-                  label: const Text('Stopper'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Palette.corail,
-                    side: BorderSide(color: Palette.corail.withAlpha(90)),
+                child: Appui(
+                  child: OutlinedButton.icon(
+                    icon: const Icon(Icons.stop_rounded, size: 18),
+                    label: const Text('Stopper'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Palette.corail,
+                      side: BorderSide(color: Palette.corail.withAlpha(90)),
+                    ),
+                    onPressed: _envoiEnCours
+                        ? null
+                        : () => _creer(actuator: 'pump', action: 'off'),
                   ),
-                  onPressed: _envoiEnCours
-                      ? null
-                      : () => _creer(actuator: 'pump', action: 'off'),
                 ),
               ),
             ],
@@ -607,17 +686,27 @@ class _CarteCommandesState extends State<_CarteCommandes> {
           const SizedBox(height: 12),
 
           // Controle secondaire eclairage LED horticole
-          Container(
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 250),
+            curve: Curves.easeOutCubic,
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             decoration: BoxDecoration(
-              color: Palette.sable,
+              color: ledAffichee ? Palette.ambre.withAlpha(18) : Palette.sable,
               borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: ledAffichee
+                    ? Palette.ambre.withAlpha(90)
+                    : Colors.transparent,
+              ),
+              boxShadow: ledAffichee
+                  ? ombreGlow(Palette.ambre, alpha: 70, flou: 16)
+                  : null,
             ),
             child: Row(
               children: <Widget>[
                 Icon(
                   Icons.lightbulb_rounded,
-                  color: _ledActive ? Palette.ambre : Palette.brume,
+                  color: ledAffichee ? Palette.ambre : Palette.brume,
                   size: 20,
                 ),
                 const SizedBox(width: 10),
@@ -641,12 +730,15 @@ class _CarteCommandesState extends State<_CarteCommandes> {
                   ),
                 ),
                 Switch.adaptive(
-                  value: _ledActive,
+                  value: ledAffichee,
                   activeTrackColor: Palette.ambre,
                   onChanged: _envoiEnCours
                       ? null
                       : (bool v) {
-                          setState(() => _ledActive = v);
+                          setState(() {
+                            _ledTouchee = true;
+                            _ledActive = v;
+                          });
                           _creer(
                             actuator: 'led',
                             action: v ? 'on' : 'off',
@@ -753,6 +845,76 @@ class _CarteCommandesState extends State<_CarteCommandes> {
                 ),
               ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+
+/// Tuile d'etat physique d'un actionneur (servo-robinet ou LED).
+///
+/// Fond teinte + halo colore quand l'actionneur est actif, neutre sinon.
+class _EtatActionneur extends StatelessWidget {
+  const _EtatActionneur({
+    required this.actif,
+    required this.icone,
+    required this.libelle,
+    required this.sousLibelle,
+    required this.couleur,
+  });
+
+  final bool actif;
+  final IconData icone;
+  final String libelle;
+  final String sousLibelle;
+  final Color couleur;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 250),
+      curve: Curves.easeOutCubic,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: actif ? couleur.withAlpha(18) : Palette.sable,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: actif ? couleur.withAlpha(95) : Palette.encre.withAlpha(12),
+        ),
+        boxShadow: actif ? ombreGlow(couleur, alpha: 55, flou: 14) : null,
+      ),
+      child: Row(
+        children: <Widget>[
+          Icon(
+            icone,
+            size: 21,
+            color: actif ? couleur : Palette.brume,
+          ),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  libelle,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                    color: actif ? Palette.encre : Palette.brume,
+                  ),
+                ),
+                Text(
+                  sousLibelle,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: actif ? couleur : Palette.brume,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );
