@@ -1,20 +1,22 @@
 import 'dart:async';
-
 import 'dart:math' as math;
+import 'dart:ui' show PathMetric;
 
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_theme.dart';
 import '../widgets/effets.dart';
 
-/// Ecran d'entree de l'application (splash + presentation).
+/// Ecran d'entree cinematique de l'application (splash -> scene animee -> presentation).
 ///
-/// Sequence en trois temps, inspirée des entrées « onboarding » modernes :
-///  1. fond en dégradé vert, particules douces qui dérivent,
-///     logo qui respire (halo pulsé) et titre qui apparait ;
-///  2. carte blanche qui monte du bas : accroche, puis les 3 atouts
-///     de l'application en cascade ;
-///  3. bouton « Commencer » -> écran de connexion (transition maison).
+/// Enchainement fluide inspire des entrees mobiles modernes :
+///  1. Splash epure sur fond vert profond : apparition elastique du logo,
+///     arc lumineux rotatif et ondes concentriques ;
+///  2. Ouverture circulaire (iris) revelant une scene botanique IoT animee
+///     (architecture de serre, flux lumineux qui circule le long des capteurs,
+///     et pastilles de telemetrie) pendant que le logo glisse vers sa place ;
+///  3. Montee de la carte blanche : accroche, 3 atouts en cascade et CTA
+///     « Commencer » vers l'ecran de connexion avec transition Hero du logo.
 class IntroScreen extends StatefulWidget {
   const IntroScreen({super.key});
 
@@ -24,53 +26,29 @@ class IntroScreen extends StatefulWidget {
 
 class _IntroScreenState extends State<IntroScreen>
     with TickerProviderStateMixin {
-  /// Sequence d'entree : 0 -> 1 en 2 s (splash -> presentation).
-  ///
-  /// Demarree par `_demarrerSequence()` : au demarrage a froid, les
-  /// timestamps des frames sont figes puis sautent de plusieurs secondes
-  /// (ecran systeme Android + warmup) — lancer `forward()` trop tot fait
-  /// donc disparaitre le splash d'un coup avant meme l'affichage.
+  /// Sequence maitresse de l'entree (0 -> 1 en 4,8 s) :
+  /// ~0,6 s splash -> ~3,0 s scene serre animee en vedette -> carte blanche.
   late final AnimationController _sequence = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 2000),
+    duration: const Duration(milliseconds: 4800),
   );
 
-  /// `true` quand la cadence reelle est confirmee : tout le contenu
-  /// (splash + presentation) n'est construit qu'a partir de la.
   bool _demarre = false;
-
-  /// Timestamp de la frame precedente (detection d'horloge figee).
   Duration? _cadrePrecedent;
-
-  /// Nombre consecutif de frames a horloge vivante.
   int _cadresVifs = 0;
-
-  /// Filet de securite : demarrage apres 4 s si la detection echoue.
   Timer? _secours;
 
-  /// Rotation fluide de l'anneau autour du logo (splash).
-  late final AnimationController _rotation = AnimationController(
+  /// Boucle douce pour l'arc, le flux IoT et le halo (continue apres l'entree).
+  late final AnimationController _ambiance = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 2200),
+    duration: const Duration(milliseconds: 4200),
   )..repeat();
 
-  /// Ondes qui s'elargissent autour du logo (splash).
-  late final AnimationController _onde = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 2600),
-  )..repeat();
-
-  /// Respiration du halo du logo (boucle douce, ~2,4 s).
+  /// Respiration du halo autour du logo.
   late final AnimationController _halo = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 2400),
+    duration: const Duration(milliseconds: 2200),
   )..repeat(reverse: true);
-
-  /// Dérive lente des particules d'ambiance du fond.
-  late final AnimationController _derive = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 9000),
-  )..repeat();
 
   @override
   void initState() {
@@ -79,8 +57,8 @@ class _IntroScreenState extends State<IntroScreen>
     _secours = Timer(const Duration(seconds: 4), _demarrerSequence);
   }
 
-  /// Attends que l'horloge des frames soit vivante (timestamps qui
-  /// avancent reellement) avant de lancer la sequence d'entree.
+  /// Attend que l'horloge des frames avance reellement avant de lancer
+  /// l'animation d'entree (evite un saut lors du warmup Android a froid).
   void _surveillerCadre() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _demarre) return;
@@ -100,7 +78,6 @@ class _IntroScreenState extends State<IntroScreen>
     });
   }
 
-  /// Ouvre le rideau : lance le splash et construit la presentation.
   void _demarrerSequence() {
     if (_demarre || !mounted) return;
     _secours?.cancel();
@@ -112,10 +89,8 @@ class _IntroScreenState extends State<IntroScreen>
   void dispose() {
     _secours?.cancel();
     _sequence.dispose();
-    _rotation.dispose();
-    _onde.dispose();
+    _ambiance.dispose();
     _halo.dispose();
-    _derive.dispose();
     super.dispose();
   }
 
@@ -123,208 +98,538 @@ class _IntroScreenState extends State<IntroScreen>
     Navigator.of(context).pushReplacementNamed('/login');
   }
 
+  double _courbe(double debut, double fin, Curve curve) {
+    return curve.transform(Interval(debut, fin).transform(_sequence.value));
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(gradient: Palette.hero),
-        child: Stack(
-          children: <Widget>[
-            Positioned.fill(child: _Particules(animation: _derive)),
-            // Phase 1 : splash — logo seul au centre, anneau qui tourne,
-            // ondes qui s'elargissent, puis fondu vers la presentation.
-            // Construit uniquement une fois la cadence confirmee (sinon
-            // l'horloge figee du demarrage ferait tout sauter d'un coup).
-            if (_demarre)
-              Positioned.fill(
-                child: _Splash(
-                  sequence: _sequence,
-                  rotation: _rotation,
-                  onde: _onde,
-                  halo: _halo,
+      backgroundColor: Palette.foret,
+      body: AnimatedBuilder(
+        animation: Listenable.merge(<Listenable>[_sequence, _ambiance, _halo]),
+        builder: (BuildContext context, Widget? _) {
+          final double popSplash =
+              _demarre ? _courbe(0.0, 0.13, Curves.easeOutBack) : 0.0;
+          final double iris =
+              _demarre ? _courbe(0.13, 0.36, Curves.easeInOutCubic) : 0.0;
+          final double glissementLogo =
+              _demarre ? _courbe(0.18, 0.42, Curves.easeOutCubic) : 0.0;
+          final double apparitionTitre =
+              _demarre ? _courbe(0.26, 0.45, Curves.easeOutCubic) : 0.0;
+          final double apparitionSousTitre =
+              _demarre ? _courbe(0.32, 0.50, Curves.easeOutCubic) : 0.0;
+          final double monteeCarte =
+              _demarre ? _courbe(0.74, 0.90, Curves.easeOutCubic) : 0.0;
+
+          final double haloPulse = Curves.easeInOut.transform(_halo.value);
+
+          return Stack(
+            children: <Widget>[
+              // Couche 1 : Fond Splash vert profond (visible des la frame 0)
+              Container(
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: <Color>[Palette.foret, Palette.vertProfond],
+                  ),
                 ),
               ),
-            SafeArea(
-              child: LayoutBuilder(
-                builder: (BuildContext context, BoxConstraints c) {
-                  final Column contenu = Column(
-                    children: <Widget>[
-                      if (_demarre) ...<Widget>[
-                        // Un Spacer a besoin de hauteur bornee : on ne
-                        // l'utilise que si l'ecran est assez grand, sinon
-                        // on remonte le contenu et le scroll prend le relais.
-                        if (c.maxHeight >= 720) const Spacer(),
-                        _Marque(halo: _halo),
-                        const SizedBox(height: 34),
-                        _CarteIntro(onCommencer: _commencer),
-                      ],
-                    ],
-                  );
-                  return SingleChildScrollView(
-                    child: c.maxHeight >= 720
-                        ? SizedBox(height: c.maxHeight, child: contenu)
-                        : ConstrainedBox(
-                            constraints: BoxConstraints(minHeight: c.maxHeight),
-                            child: contenu,
+
+              // Couche 2 : Ouverture circulaire (iris) revelant la scene
+              // architecturale animee de la serre + flux IoT en mouvement.
+              if (iris > 0.001)
+                Positioned.fill(
+                  child: ClipPath(
+                    clipper: _IrisClipper(progression: iris),
+                    child: Container(
+                      decoration: const BoxDecoration(gradient: Palette.hero),
+                      child: _SceneSerreAnimee(
+                        ambiance: _ambiance.value,
+                        apparition: iris,
+                      ),
+                    ),
+                  ),
+                ),
+
+              // Couche 3 : Splash anneau rotatif + ondes tant que le logo est au centre
+              if (_demarre && glissementLogo < 0.98)
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: Opacity(
+                      opacity: (1 - glissementLogo).clamp(0.0, 1.0),
+                      child: Center(
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: <Widget>[
+                            _OndeAnneau(
+                              progression: _ambiance.value,
+                              taille: 148,
+                            ),
+                            _OndeAnneau(
+                              progression: _ambiance.value,
+                              taille: 148,
+                              decalage: 0.5,
+                            ),
+                            Transform.rotate(
+                              angle: _ambiance.value * 2 * math.pi * 1.8,
+                              child: const CustomPaint(
+                                size: Size(154, 154),
+                                painter: _ArcCourant(),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+
+              // Couche 4 : Marque (logo qui glisse du centre vers le haut) + carte blanche
+              SafeArea(
+                child: LayoutBuilder(
+                  builder: (BuildContext context, BoxConstraints c) {
+                    final bool grandEcran = c.maxHeight >= 700;
+                    // Decalage vertical initial pour centrer le logo pendant la phase splash.
+                    final double decalageCentre =
+                        (c.maxHeight * 0.22).clamp(70.0, 180.0);
+
+                    final Column colonne = Column(
+                      children: <Widget>[
+                        if (grandEcran) const Spacer(),
+                        if (!grandEcran) const SizedBox(height: 18),
+
+                        // Un seul logo continu : pop elastique au centre puis
+                        // glissement fluide jusqu'a sa position au-dessus du titre.
+                        Transform.translate(
+                          offset: Offset(
+                            0,
+                            decalageCentre * (1 - glissementLogo),
                           ),
-                  );
-                },
+                          child: _MarqueContinue(
+                            popSplash: popSplash,
+                            glissementLogo: glissementLogo,
+                            apparitionTitre: apparitionTitre,
+                            apparitionSousTitre: apparitionSousTitre,
+                            haloPulse: haloPulse,
+                          ),
+                        ),
+
+                        SizedBox(height: grandEcran ? 28 : 20),
+
+                        // Carte blanche qui monte du bas (comme dans la video)
+                        Opacity(
+                          opacity: monteeCarte,
+                          child: Transform.translate(
+                            offset: Offset(0, 72 * (1 - monteeCarte)),
+                            child: _CarteIntro(
+                              sequence: _sequence.value,
+                              demarre: _demarre,
+                              onCommencer: _commencer,
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
+
+                    return SingleChildScrollView(
+                      physics: monteeCarte >= 0.99
+                          ? const ClampingScrollPhysics()
+                          : const NeverScrollableScrollPhysics(),
+                      child: grandEcran
+                          ? SizedBox(height: c.maxHeight, child: colonne)
+                          : ConstrainedBox(
+                              constraints: BoxConstraints(minHeight: c.maxHeight),
+                              child: colonne,
+                            ),
+                    );
+                  },
+                ),
               ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Decoupe circulaire qui s'ouvre du centre vers les bords (effet iris de la video).
+class _IrisClipper extends CustomClipper<Path> {
+  const _IrisClipper({required this.progression});
+
+  final double progression;
+
+  @override
+  Path getClip(Size size) {
+    final Offset centre = Offset(size.width / 2, size.height * 0.46);
+    final double rayonMax = math.sqrt(
+      size.width * size.width + size.height * size.height,
+    );
+    final double rayon = 28 + (rayonMax - 28) * progression;
+    return Path()..addOval(Rect.fromCircle(center: centre, radius: rayon));
+  }
+
+  @override
+  bool shouldReclip(covariant _IrisClipper oldClipper) =>
+      oldClipper.progression != progression;
+}
+
+/// Scene de serre connectee animee en arriere-plan :
+/// grille architecturale, tunnels de serre, circuit lumineux parcouru
+/// par une impulsion en continu et pastilles de capteurs flottantes.
+class _SceneSerreAnimee extends StatelessWidget {
+  const _SceneSerreAnimee({
+    required this.ambiance,
+    required this.apparition,
+  });
+
+  final double ambiance;
+  final double apparition;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: <Widget>[
+        Positioned.fill(
+          child: CustomPaint(
+            painter: _SerreScenePainter(
+              ambiance: ambiance,
+              apparition: apparition,
             ),
-          ],
+          ),
+        ),
+        // Micro-pastilles flottantes de telemetrie sur la moitie haute
+        Positioned(
+          top: MediaQuery.paddingOf(context).top + 22,
+          left: 20,
+          child: _BadgeFlottant(
+            icone: Icons.thermostat_rounded,
+            texte: '22.4 °C',
+            couleur: Palette.lime,
+            phase: ambiance,
+            opacite: apparition,
+          ),
+        ),
+        Positioned(
+          top: MediaQuery.paddingOf(context).top + 38,
+          right: 22,
+          child: _BadgeFlottant(
+            icone: Icons.water_drop_rounded,
+            texte: '64 %',
+            couleur: Palette.menthe,
+            phase: (ambiance + 0.4) % 1.0,
+            opacite: apparition,
+          ),
+        ),
+        Positioned(
+          top: MediaQuery.paddingOf(context).top + 112,
+          right: 32,
+          child: _BadgeFlottant(
+            icone: Icons.wb_sunny_rounded,
+            texte: '82 %',
+            couleur: Palette.ambre,
+            phase: (ambiance + 0.72) % 1.0,
+            opacite: apparition * 0.9,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _BadgeFlottant extends StatelessWidget {
+  const _BadgeFlottant({
+    required this.icone,
+    required this.texte,
+    required this.couleur,
+    required this.phase,
+    required this.opacite,
+  });
+
+  final IconData icone;
+  final String texte;
+  final Color couleur;
+  final double phase;
+  final double opacite;
+
+  @override
+  Widget build(BuildContext context) {
+    final double bob = math.sin(phase * 2 * math.pi) * 5;
+    return Opacity(
+      opacity: opacite.clamp(0.0, 1.0),
+      child: Transform.translate(
+        offset: Offset(0, bob),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: Colors.white.withAlpha(20),
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: Colors.white.withAlpha(36)),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Icon(icone, size: 13, color: couleur),
+              const SizedBox(width: 5),
+              Text(
+                texte,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-/// Particles very discrètes qui dérivent dans le dégradé.
-class _Particules extends StatelessWidget {
-  const _Particules({required this.animation});
+class _SerreScenePainter extends CustomPainter {
+  const _SerreScenePainter({
+    required this.ambiance,
+    required this.apparition,
+  });
 
-  final Animation<double> animation;
-
-  static const List<(double, double, double, double)> _graines = <(double, double, double, double)>[
-    // (x %, taille, amplitude, décalage de phase)
-    (12, 90, 26, 0.0),
-    (78, 130, 34, 0.35),
-    (30, 60, 20, 0.6),
-    (88, 70, 24, 0.8),
-    (52, 110, 30, 0.15),
-  ];
+  final double ambiance;
+  final double apparition;
 
   @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: animation,
-      builder: (BuildContext context, Widget? _) {
-        final double t = animation.value;
-        return Stack(
-          children: <Widget>[
-            for (final (double x, double taille, double amplitude, double phase)
-                in _graines)
-              Positioned(
-                left: MediaQuery.sizeOf(context).width * x / 100,
-                  top: MediaQuery.sizeOf(context).height * (0.10 + 0.16 * phase) +
-                    amplitude *
-                        (0.5 - 0.5 * math.cos(2 * math.pi * (t + phase))),
-                child: Container(
-                  width: taille,
-                  height: taille,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withAlpha(14),
-                    shape: BoxShape.circle,
-                  ),
-                ),
-              ),
+  void paint(Canvas canvas, Size size) {
+    final double hTop = size.height * 0.56;
+
+    // 1. Halo radial doux au sommet
+    canvas.drawCircle(
+      Offset(size.width * 0.5, size.height * 0.24),
+      size.width * 0.58,
+      Paint()
+        ..shader = RadialGradient(
+          colors: <Color>[
+            Palette.menthe.withAlpha((34 * apparition).round()),
+            Colors.transparent,
           ],
-        );
-      },
+        ).createShader(
+          Rect.fromCircle(
+            center: Offset(size.width * 0.5, size.height * 0.24),
+            radius: size.width * 0.58,
+          ),
+        ),
     );
+
+    // 2. Grille architecturale discrete (type plan de serre / carte technique)
+    final Paint grillePaint = Paint()
+      ..color = Colors.white.withAlpha((13 * apparition).round())
+      ..strokeWidth = 1;
+    const double pas = 38;
+    for (double x = 0; x < size.width; x += pas) {
+      canvas.drawLine(Offset(x, 0), Offset(x, hTop), grillePaint);
+    }
+    for (double y = 0; y < hTop; y += pas) {
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), grillePaint);
+    }
+
+    // 3. Arches de serre stylisees en perspective
+    final Paint archePaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.4
+      ..color = Palette.menthe.withAlpha((36 * apparition).round());
+
+    for (int i = 0; i < 3; i++) {
+      final double dx = (i - 1) * 44.0;
+      final Path arche = Path()
+        ..moveTo(size.width * 0.14 + dx, hTop * 0.78)
+        ..lineTo(size.width * 0.14 + dx, hTop * 0.42)
+        ..quadraticBezierTo(
+          size.width * 0.5 + dx * 0.5,
+          hTop * 0.10,
+          size.width * 0.86 + dx * 0.3,
+          hTop * 0.42,
+        )
+        ..lineTo(size.width * 0.86 + dx * 0.3, hTop * 0.78);
+      canvas.drawPath(arche, archePaint);
+    }
+
+    // 4. Trace IoT / irrigation animee avec impulsion lumineuse en mouvement
+    final Path trajet = Path()
+      ..moveTo(-20, hTop * 0.68)
+      ..cubicTo(
+        size.width * 0.24,
+        hTop * 0.52,
+        size.width * 0.44,
+        hTop * 0.80,
+        size.width * 0.68,
+        hTop * 0.54,
+      )
+      ..quadraticBezierTo(
+        size.width * 0.86,
+        hTop * 0.36,
+        size.width + 20,
+        hTop * 0.48,
+      );
+
+    canvas.drawPath(
+      trajet,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.4
+        ..color = Palette.lime.withAlpha((48 * apparition).round()),
+    );
+
+    final Iterable<PathMetric> metrics = trajet.computeMetrics();
+    for (final PathMetric pm in metrics) {
+      final double pos = pm.length * ambiance;
+      final double debutSillage = math.max(0, pos - pm.length * 0.16);
+      final Path sillage = pm.extractPath(debutSillage, pos);
+      canvas.drawPath(
+        sillage,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3.2
+          ..strokeCap = StrokeCap.round
+          ..color = Palette.lime.withAlpha((190 * apparition).round()),
+      );
+      final tangent = pm.getTangentForOffset(pos);
+      if (tangent != null) {
+        canvas.drawCircle(
+          tangent.position,
+          10,
+          Paint()..color = Palette.lime.withAlpha((55 * apparition).round()),
+        );
+        canvas.drawCircle(
+          tangent.position,
+          4.5,
+          Paint()..color = Colors.white.withAlpha((240 * apparition).round()),
+        );
+      }
+    }
   }
+
+  @override
+  bool shouldRepaint(covariant _SerreScenePainter oldDelegate) =>
+      oldDelegate.ambiance != ambiance || oldDelegate.apparition != apparition;
 }
 
-/// Bloc marque : logo pulsé + titre + baseline.
-class _Marque extends StatelessWidget {
-  const _Marque({required this.halo});
+/// Bloc marque continu : un seul logo (avec Hero vers LoginScreen),
+/// puis titre et badge qui apparaissent sans saut.
+class _MarqueContinue extends StatelessWidget {
+  const _MarqueContinue({
+    required this.popSplash,
+    required this.glissementLogo,
+    required this.apparitionTitre,
+    required this.apparitionSousTitre,
+    required this.haloPulse,
+  });
 
-  final Animation<double> halo;
+  final double popSplash;
+  final double glissementLogo;
+  final double apparitionTitre;
+  final double apparitionSousTitre;
+  final double haloPulse;
 
   @override
   Widget build(BuildContext context) {
+    // Le logo demarre un peu plus grand au splash (1.12) puis se pose a 1.0.
+    final double echelle =
+        (0.45 + 0.67 * popSplash) * (1.0 - 0.10 * glissementLogo);
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        // Le logo de la marque n'apparait qu'apres le fondu du splash.
-        Apparition(
-          delai: 1400,
-          duree: 480,
-          decalage: 6,
-          child: AnimatedBuilder(
-            animation: halo,
-            builder: (BuildContext context, Widget? _) {
-              final double p = Curves.easeInOut.transform(halo.value);
-              return TweenAnimationBuilder<double>(
-                tween: Tween<double>(begin: 0.6, end: 1),
-                duration: const Duration(milliseconds: 720),
-                curve: Curves.easeOutBack,
-                builder: (BuildContext context, double v, Widget? child) {
-                  return Transform.scale(scale: v, child: child);
-                },
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: <Widget>[
-                    // Deux anneaux qui pulsent autour du logo
-                    for (int i = 2; i >= 1; i--)
-                      Transform.scale(
-                        scale: 1 + (0.04 + 0.05 * i) * p,
-                        child: Container(
-                          width: 112 + i * 34.0,
-                          height: 112 + i * 34.0,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: Colors.white
-                                  .withAlpha((26 - i * 7).clamp(6, 40).round()),
-                            ),
+        Opacity(
+          opacity: popSplash.clamp(0.0, 1.0),
+          child: Transform.scale(
+            scale: echelle.clamp(0.4, 1.25),
+            child: Stack(
+              alignment: Alignment.center,
+              children: <Widget>[
+                for (int i = 2; i >= 1; i--)
+                  Opacity(
+                    opacity: glissementLogo,
+                    child: Transform.scale(
+                      scale: 1 + (0.04 + 0.05 * i) * haloPulse,
+                      child: Container(
+                        width: 108 + i * 32.0,
+                        height: 108 + i * 32.0,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: Colors.white
+                                .withAlpha((26 - i * 7).clamp(6, 40).round()),
                           ),
                         ),
                       ),
-                    // Halo du logo
-                    Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withAlpha(30),
-                        shape: BoxShape.circle,
-                        boxShadow: ombreGlow(
-                          Palette.lime,
-                          alpha: 55 + 65 * p,
-                          flou: 18 + 12 * p,
-                        ),
+                    ),
+                  ),
+                Hero(
+                  tag: 'smart-greenhouse-logo',
+                  child: Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withAlpha(30),
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: Palette.menthe.withAlpha(110),
+                        width: 1.5,
                       ),
-                      child: ClipOval(
-                        child: Image.asset(
-                          'assets/logo.png',
-                          width: 76,
-                          height: 76,
-                          fit: BoxFit.cover,
-                        ),
+                      boxShadow: ombreGlow(
+                        Palette.lime,
+                        alpha: 55 + 65 * haloPulse,
+                        flou: 18 + 12 * haloPulse,
                       ),
                     ),
-                  ],
+                    child: ClipOval(
+                      child: Image.asset(
+                        'assets/logo.png',
+                        width: 78,
+                        height: 78,
+                        fit: BoxFit.cover,
+                      ),
+                    ),
+                  ),
                 ),
-              );
-            },
+              ],
+            ),
           ),
         ),
-        const SizedBox(height: 20),
-        Apparition(
-          delai: 1550,
-          child: const Text(
-            'Smart Greenhouse',
-            style: TextStyle(
-              fontSize: 31,
-              fontWeight: FontWeight.w800,
-              color: Colors.white,
-              letterSpacing: -0.6,
+        const SizedBox(height: 18),
+        Opacity(
+          opacity: apparitionTitre,
+          child: Transform.translate(
+            offset: Offset(0, 16 * (1 - apparitionTitre)),
+            child: const Text(
+              'Smart Greenhouse',
+              style: TextStyle(
+                fontSize: 31,
+                fontWeight: FontWeight.w800,
+                color: Colors.white,
+                letterSpacing: -0.6,
+              ),
             ),
           ),
         ),
         const SizedBox(height: 10),
-        Apparition(
-          delai: 1700,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-            decoration: BoxDecoration(
-              color: Colors.white.withAlpha(24),
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: Text(
-              'Serre connectée · ESP32 · Temps réel',
-              style: TextStyle(
-                fontSize: 12.5,
-                color: Colors.white.withAlpha(230),
-                fontWeight: FontWeight.w500,
+        Opacity(
+          opacity: apparitionSousTitre,
+          child: Transform.translate(
+            offset: Offset(0, 12 * (1 - apparitionSousTitre)),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              decoration: BoxDecoration(
+                color: Colors.white.withAlpha(24),
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: Colors.white.withAlpha(32)),
+              ),
+              child: Text(
+                'Serre connectée · ESP32 · Temps réel',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: Colors.white.withAlpha(235),
+                  fontWeight: FontWeight.w500,
+                ),
               ),
             ),
           ),
@@ -334,10 +639,16 @@ class _Marque extends StatelessWidget {
   }
 }
 
-/// Carte blanche qui monte du bas : accroche + atouts + CTA.
+/// Carte blanche qui monte du bas : accroche + atouts en cascade + CTA.
 class _CarteIntro extends StatelessWidget {
-  const _CarteIntro({required this.onCommencer});
+  const _CarteIntro({
+    required this.sequence,
+    required this.demarre,
+    required this.onCommencer,
+  });
 
+  final double sequence;
+  final bool demarre;
   final VoidCallback onCommencer;
 
   static const List<(IconData, String, String, Color)> _atouts =
@@ -362,77 +673,104 @@ class _CarteIntro extends StatelessWidget {
     ),
   ];
 
+  double _prog(double debut, double fin) {
+    if (!demarre) return 0;
+    return Curves.easeOutCubic.transform(
+      Interval(debut, fin).transform(sequence),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Apparition(
-      delai: 1800,
-      duree: 520,
-      decalage: 45,
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.fromLTRB(22, 12, 24, 24),
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(34)),
+    final double titreProg = _prog(0.78, 0.88);
+    final double boutonProg = _prog(0.90, 1.00);
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(22, 12, 24, 24),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(34)),
+        boxShadow: ombreDouce(
+          alpha: 40,
+          flou: 34,
+          decalage: const Offset(0, -10),
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Center(
-              child: Container(
-                width: 44,
-                height: 5,
-                decoration: BoxDecoration(
-                  color: Palette.encre.withAlpha(26),
-                  borderRadius: BorderRadius.circular(999),
-                ),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Center(
+            child: Container(
+              width: 44,
+              height: 5,
+              decoration: BoxDecoration(
+                color: Palette.encre.withAlpha(26),
+                borderRadius: BorderRadius.circular(999),
               ),
             ),
-            const SizedBox(height: 18),
-            Apparition(
-              delai: 1950,
-              child: const Text(
-                'Pilotez votre serre en temps réel',
-                style: TextStyle(
-                  fontSize: 23,
-                  fontWeight: FontWeight.w800,
-                  color: Palette.encre,
-                  letterSpacing: -0.4,
-                  height: 1.2,
-                ),
+          ),
+          const SizedBox(height: 18),
+          Opacity(
+            opacity: titreProg,
+            child: Transform.translate(
+              offset: Offset(0, 14 * (1 - titreProg)),
+              child: const Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    'Pilotez votre serre en temps réel',
+                    style: TextStyle(
+                      fontSize: 23,
+                      fontWeight: FontWeight.w800,
+                      color: Palette.encre,
+                      letterSpacing: -0.4,
+                      height: 1.2,
+                    ),
+                  ),
+                  SizedBox(height: 8),
+                  Text(
+                    'Suivez vos cultures, recevez les alertes et déclenchez '
+                    'l’arrosage depuis n’importe où.',
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      color: Palette.brume,
+                      height: 1.45,
+                    ),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 8),
-            Apparition(
-              delai: 2020,
-              child: const Text(
-                'Suivez vos cultures, recevez les alertes et déclenchez '
-                'l’arrosage depuis n’importe où.',
-                style: TextStyle(
-                  fontSize: 13.5,
-                  color: Palette.brume,
-                  height: 1.45,
-                ),
-              ),
+          ),
+          const SizedBox(height: 18),
+          for (final MapEntry<int, (IconData, String, String, Color)> e
+              in _atouts.asMap().entries) ...<Widget>[
+              Builder(
+                builder: (BuildContext _) {
+                  final double start = 0.82 + e.key * 0.04;
+                  final double p = _prog(start, (start + 0.10).clamp(0.0, 1.0));
+                return Opacity(
+                  opacity: p,
+                  child: Transform.translate(
+                    offset: Offset(0, 16 * (1 - p)),
+                    child: _LigneAtout(
+                      icone: e.value.$1,
+                      titre: e.value.$2,
+                      sousTitre: e.value.$3,
+                      couleur: e.value.$4,
+                    ),
+                  ),
+                );
+              },
             ),
-            const SizedBox(height: 18),
-            for (final MapEntry<int, (IconData, String, String, Color)> e
-                in _atouts.asMap().entries) ...<Widget>[
-              Apparition(
-                delai: 2100 + e.key * 110,
-                child: _LigneAtout(
-                  icone: e.value.$1,
-                  titre: e.value.$2,
-                  sousTitre: e.value.$3,
-                  couleur: e.value.$4,
-                ),
-              ),
-              if (e.key < _atouts.length - 1) const SizedBox(height: 12),
-            ],
-            const SizedBox(height: 24),
-            Apparition(
-              delai: 2460,
+            if (e.key < _atouts.length - 1) const SizedBox(height: 12),
+          ],
+          const SizedBox(height: 24),
+          Opacity(
+            opacity: boutonProg,
+            child: Transform.translate(
+              offset: Offset(0, 14 * (1 - boutonProg)),
               child: SizedBox(
                 width: double.infinity,
                 height: 54,
@@ -467,162 +805,43 @@ class _CarteIntro extends StatelessWidget {
                 ),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 }
 
-/// Phase 1 du splash : logo seul au centre, anneau qui tourne,
-/// ondes qui s'elargissent, puis fondu vers la presentation.
-///
-/// La sortie est pilotée par [_IntroScreenState._sequence] :
-/// le splash s'efface entre 1,10 s et 1,60 s (fondu + recul + leger vol).
-class _Splash extends StatelessWidget {
-  const _Splash({
-    required this.sequence,
-    required this.rotation,
-    required this.onde,
-    required this.halo,
+/// Anneau fin qui s'elargit et s'efface autour du logo pendant le splash.
+class _OndeAnneau extends StatelessWidget {
+  const _OndeAnneau({
+    required this.progression,
+    this.taille = 148,
+    this.decalage = 0,
   });
 
-  /// Sequence d'entree 0 -> 1 (pilotage du fondu de sortie).
-  final Animation<double> sequence;
-
-  /// Rotation de l'anneau lumineux.
-  final Animation<double> rotation;
-
-  /// Ondes qui s'elargissent.
-  final Animation<double> onde;
-
-  /// Respiration du halo du logo.
-  final Animation<double> halo;
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: Listenable.merge(<Listenable>[sequence, rotation, onde, halo]),
-      builder: (BuildContext context, Widget? _) {
-        final double sortie = Curves.easeInCubic.transform(
-          const Interval(0.55, 0.80).transform(sequence.value),
-        );
-        // Splash termine : plus rien a afficher (evite de garder les
-        // boucles de rotation/ondes dans l'arbre).
-        if (sortie >= 1) return const SizedBox.shrink();
-
-        return Opacity(
-          opacity: 1 - sortie,
-          child: Transform.translate(
-            offset: Offset(0, -40 * sortie),
-            child: Transform.scale(
-              scale: 1 - 0.12 * sortie,
-              child: Stack(
-                alignment: Alignment.center,
-                children: <Widget>[
-                  // Deux ondes qui s'elargissent en se dephaseant
-                  _OndeAnneau(onde: onde, taille: 130),
-                  _OndeAnneau(onde: onde, taille: 130, decalage: 0.5),
-                  // Anneau lumineux qui tourne autour du logo
-                  RotationTransition(
-                    turns: rotation,
-                    child: const CustomPaint(
-                      size: Size(158, 158),
-                      painter: _ArcCourant(),
-                    ),
-                  ),
-                  _LogoSplash(halo: halo),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
-/// Logo du splash : pop doux (easeOutBack) + halo qui respire.
-class _LogoSplash extends StatelessWidget {
-  const _LogoSplash({required this.halo});
-
-  final Animation<double> halo;
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: halo,
-      builder: (BuildContext context, Widget? _) {
-        final double p = Curves.easeInOut.transform(halo.value);
-        return TweenAnimationBuilder<double>(
-          tween: Tween<double>(begin: 0.5, end: 1),
-          duration: const Duration(milliseconds: 700),
-          curve: Curves.easeOutBack,
-          builder: (BuildContext context, double v, Widget? child) {
-            return Transform.scale(scale: v, child: child);
-          },
-          child: Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: Colors.white.withAlpha(34),
-              shape: BoxShape.circle,
-              boxShadow: ombreGlow(
-                Palette.lime,
-                alpha: 60 + 70 * p,
-                flou: 20 + 14 * p,
-              ),
-            ),
-            child: ClipOval(
-              child: Image.asset(
-                'assets/logo.png',
-                width: 84,
-                height: 84,
-                fit: BoxFit.cover,
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
-/// Anneau fin qui s'elargit et s'efface autour du logo (boucle douce).
-class _OndeAnneau extends StatelessWidget {
-  const _OndeAnneau({required this.onde, this.taille = 130, this.decalage = 0});
-
-  /// Controleur des ondes (boucle partagee avec le splash).
-  final Animation<double> onde;
-
-  /// Diametre de l'anneau a l'origine de l'onde.
+  final double progression;
   final double taille;
-
-  /// Decalage de phase (0 -> 1) pour superposer deux ondes.
   final double decalage;
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: onde,
-      builder: (BuildContext context, Widget? _) {
-        final double t = (onde.value + decalage) % 1;
-        final double echelle = 0.55 + 0.85 * t;
-        final double opacite = (1 - t) * (1 - t) * 0.55;
-        return Transform.scale(
-          scale: echelle,
-          child: Container(
-            width: taille,
-            height: taille,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: Colors.white.withAlpha((opacite * 255).round()),
-                width: 1.6,
-              ),
-            ),
+    final double t = (progression * 1.6 + decalage) % 1;
+    final double echelle = 0.55 + 0.85 * t;
+    final double opacite = (1 - t) * (1 - t) * 0.55;
+    return Transform.scale(
+      scale: echelle,
+      child: Container(
+        width: taille,
+        height: taille,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(
+            color: Colors.white.withAlpha((opacite * 255).round()),
+            width: 1.6,
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 }
@@ -646,7 +865,6 @@ class _ArcCourant extends CustomPainter {
         ],
         stops: const <double>[0, 0.55, 1],
       ).createShader(rect);
-    // Arc de ~230 degres : laisse un « sillage » derriere la rotation.
     canvas.drawArc(rect, -1.7, 4.0, false, pinceau);
   }
 
@@ -654,7 +872,7 @@ class _ArcCourant extends CustomPainter {
   bool shouldRepaint(covariant _ArcCourant oldDelegate) => false;
 }
 
-/// Une ligne « atout » : icône teintée + titre + légende.
+/// Une ligne « atout » : icone teintee + titre + legende.
 class _LigneAtout extends StatelessWidget {
   const _LigneAtout({
     required this.icone,

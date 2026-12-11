@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_theme.dart';
+import 'effets.dart';
 
 /// Titre de section avec action optionnelle a droite.
 class SectionTitre extends StatelessWidget {
@@ -197,29 +198,8 @@ class EnteteDegrade extends StatelessWidget {
         decoration: const BoxDecoration(gradient: Palette.hero),
         child: Stack(
           children: <Widget>[
-            Positioned(
-              top: -40,
-              right: -30,
-              child: Container(
-                width: 150,
-                height: 150,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.white.withAlpha(18),
-                ),
-              ),
-            ),
-            Positioned(
-              bottom: -25,
-              left: -35,
-              child: Container(
-                width: 110,
-                height: 110,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Palette.menthe.withAlpha(20),
-                ),
-              ),
+            const Positioned.fill(
+              child: FondSerreAnime(nombreArches: 2, opacite: 0.9),
             ),
             SafeArea(
               bottom: false,

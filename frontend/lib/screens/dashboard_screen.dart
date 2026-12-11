@@ -155,29 +155,8 @@ class _HeroDashboard extends StatelessWidget {
         decoration: const BoxDecoration(gradient: Palette.hero),
         child: Stack(
           children: <Widget>[
-            Positioned(
-              top: -45,
-              right: -25,
-              child: Container(
-                width: 170,
-                height: 170,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.white.withAlpha(18),
-                ),
-              ),
-            ),
-            Positioned(
-              bottom: -35,
-              left: -30,
-              child: Container(
-                width: 120,
-                height: 120,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Palette.menthe.withAlpha(22),
-                ),
-              ),
+            const Positioned.fill(
+              child: FondSerreAnime(nombreArches: 2, opacite: 0.9),
             ),
             SafeArea(
               bottom: false,
@@ -189,22 +168,25 @@ class _HeroDashboard extends StatelessWidget {
                     // Barre superieure
                     Row(
                       children: <Widget>[
-                        Container(
-                          padding: const EdgeInsets.all(2.5),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withAlpha(30),
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(
-                              color: Palette.menthe.withAlpha(110),
+                        Hero(
+                          tag: 'smart-greenhouse-logo',
+                          child: Container(
+                            padding: const EdgeInsets.all(2.5),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withAlpha(30),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: Palette.menthe.withAlpha(110),
+                              ),
                             ),
-                          ),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(11),
-                            child: Image.asset(
-                              'assets/logo.png',
-                              width: 34,
-                              height: 34,
-                              fit: BoxFit.cover,
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(11),
+                              child: Image.asset(
+                                'assets/logo.png',
+                                width: 34,
+                                height: 34,
+                                fit: BoxFit.cover,
+                              ),
                             ),
                           ),
                         ),
@@ -458,32 +440,37 @@ class _ContenuDashboard extends StatelessWidget {
               crossAxisSpacing: 10,
               childAspectRatio: 1.22,
               children: <Widget>[
-                for (final Measurement m in dernieres)
-                  _CarteMesure(
-                    measurement: m,
-                    historique: provider
-                        .mesures(serre.id, m.sensor)
-                        .map((Measurement e) => e.value)
-                        .toList(),
-                    onTap: () {
-                      final Sensor sensor = serre.sensors.firstWhere(
-                        (Sensor s) => s.type == m.sensor,
-                        orElse: () => Sensor(
-                          id: m.id,
-                          type: m.sensor,
-                          unit: m.unit,
-                        ),
-                      );
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute<void>(
-                          builder: (_) => SensorScreen(
-                            deviceId: serre.id,
-                            sensor: sensor,
+                for (final MapEntry<int, Measurement> entree
+                    in dernieres.asMap().entries)
+                  Apparition(
+                    delai: 80 + entree.key * 55,
+                    child: _CarteMesure(
+                      measurement: entree.value,
+                      historique: provider
+                          .mesures(serre.id, entree.value.sensor)
+                          .map((Measurement e) => e.value)
+                          .toList(),
+                      onTap: () {
+                        final Measurement m = entree.value;
+                        final Sensor sensor = serre.sensors.firstWhere(
+                          (Sensor s) => s.type == m.sensor,
+                          orElse: () => Sensor(
+                            id: m.id,
+                            type: m.sensor,
+                            unit: m.unit,
                           ),
-                        ),
-                      );
-                    },
+                        );
+                        Navigator.push(
+                          context,
+                          RouteGlissement<void>(
+                            page: SensorScreen(
+                              deviceId: serre.id,
+                              sensor: sensor,
+                            ),
+                          ),
+                        );
+                      },
+                    ),
                   ),
               ],
             ),
@@ -617,9 +604,10 @@ class _PiluleSerre extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
+    return Appui(
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
         duration: const Duration(milliseconds: 220),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
@@ -654,6 +642,7 @@ class _PiluleSerre extends StatelessWidget {
             ),
           ],
         ),
+        ),
       ),
     );
   }
@@ -680,13 +669,15 @@ class _CarteMesure extends StatelessWidget {
     final Color couleurCourbe =
         alerte ? Palette.corail : couleurIdentiteCapteur(measurement.sensor);
 
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(22),
-      child: InkWell(
-        onTap: onTap,
+    return Appui(
+      intensite: 0.97,
+      child: Material(
+        color: Colors.white,
         borderRadius: BorderRadius.circular(22),
-        child: Container(
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(22),
+          child: Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(22),
@@ -733,8 +724,9 @@ class _CarteMesure extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.baseline,
                 textBaseline: TextBaseline.alphabetic,
                 children: <Widget>[
-                  Text(
-                    measurement.value.toStringAsFixed(1),
+                  ChiffreAnime(
+                    valeur: measurement.value,
+                    unite: '',
                     style: TextStyle(
                       fontSize: 23,
                       fontWeight: FontWeight.w800,
@@ -742,7 +734,6 @@ class _CarteMesure extends StatelessWidget {
                       letterSpacing: -0.5,
                     ),
                   ),
-                  const SizedBox(width: 3),
                   Text(
                     measurement.unit,
                     style: TextStyle(
@@ -768,6 +759,7 @@ class _CarteMesure extends StatelessWidget {
             ],
           ),
         ),
+      ),
       ),
     );
   }

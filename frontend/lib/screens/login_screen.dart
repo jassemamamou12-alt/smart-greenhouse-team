@@ -55,14 +55,6 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  Widget _cercle(double taille, Color couleur) {
-    return Container(
-      width: taille,
-      height: taille,
-      decoration: BoxDecoration(shape: BoxShape.circle, color: couleur),
-    );
-  }
-
   Widget _pastille(IconData icone, String texte, Color couleur) {
     return Column(
       children: <Widget>[
@@ -96,32 +88,14 @@ class _LoginScreenState extends State<LoginScreen> {
       backgroundColor: Palette.sable,
       body: Stack(
         children: <Widget>[
-          // ----- En-tete botanique en vague -----
+          // ----- En-tete botanique en vague avec scene animee -----
           ClipPath(
             clipper: _VagueClipper(),
             child: Container(
               height: 350,
               width: double.infinity,
               decoration: const BoxDecoration(gradient: Palette.hero),
-              child: Stack(
-                children: <Widget>[
-                  Positioned(
-                    top: -50,
-                    right: -30,
-                    child: _cercle(180, Colors.white.withAlpha(20)),
-                  ),
-                  Positioned(
-                    top: 100,
-                    left: -55,
-                    child: _cercle(140, Palette.menthe.withAlpha(24)),
-                  ),
-                  Positioned(
-                    top: 46,
-                    right: 105,
-                    child: _cercle(44, Colors.white.withAlpha(28)),
-                  ),
-                ],
-              ),
+              child: const FondSerreAnime(nombreArches: 2, opacite: 0.95),
             ),
           ),
 
@@ -137,7 +111,8 @@ class _LoginScreenState extends State<LoginScreen> {
                     mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
                       // Badge logo + identite (entree en cascade)
-                      Apparition(
+                      Hero(
+                        tag: 'smart-greenhouse-logo',
                         child: Container(
                           padding: const EdgeInsets.all(4),
                           decoration: BoxDecoration(
@@ -414,25 +389,37 @@ class _LoginScreenState extends State<LoginScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                         children: <Widget>[
-                          _pastille(
-                            Icons.thermostat_rounded,
-                            'Climat',
-                            const Color(0xFFEA580C),
+                          Apparition(
+                            delai: 220,
+                            child: _pastille(
+                              Icons.thermostat_rounded,
+                              'Climat',
+                              const Color(0xFFEA580C),
+                            ),
                           ),
-                          _pastille(
-                            Icons.water_drop_rounded,
-                            'Arrosage',
-                            Palette.ciel,
+                          Apparition(
+                            delai: 280,
+                            child: _pastille(
+                              Icons.water_drop_rounded,
+                              'Arrosage',
+                              Palette.ciel,
+                            ),
                           ),
-                          _pastille(
-                            Icons.wb_sunny_rounded,
-                            'Lumière',
-                            Palette.ambre,
+                          Apparition(
+                            delai: 340,
+                            child: _pastille(
+                              Icons.wb_sunny_rounded,
+                              'Lumière',
+                              Palette.ambre,
+                            ),
                           ),
-                          _pastille(
-                            Icons.grass_rounded,
-                            'Substrat',
-                            Palette.vert,
+                          Apparition(
+                            delai: 400,
+                            child: _pastille(
+                              Icons.grass_rounded,
+                              'Substrat',
+                              Palette.vert,
+                            ),
                           ),
                         ],
                       ),

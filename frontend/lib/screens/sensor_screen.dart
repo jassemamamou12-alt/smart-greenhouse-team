@@ -179,7 +179,8 @@ class SensorScreen extends StatelessWidget {
                         Expanded(
                           child: _CarteStatistique(
                             libelle: 'Min',
-                            valeur: '${mini.toStringAsFixed(1)} ${sensor.unit}',
+                            valeur: mini,
+                            unite: sensor.unit,
                             icone: Icons.south_east_rounded,
                             couleur: Palette.ciel,
                           ),
@@ -188,8 +189,8 @@ class SensorScreen extends StatelessWidget {
                         Expanded(
                           child: _CarteStatistique(
                             libelle: 'Moyenne',
-                            valeur:
-                                '${moyenne.toStringAsFixed(1)} ${sensor.unit}',
+                            valeur: moyenne,
+                            unite: sensor.unit,
                             sousInfo: '$signeDelta${delta.toStringAsFixed(1)} vs act.',
                             icone: Icons.analytics_outlined,
                             couleur: Palette.vert,
@@ -199,7 +200,8 @@ class SensorScreen extends StatelessWidget {
                         Expanded(
                           child: _CarteStatistique(
                             libelle: 'Max',
-                            valeur: '${maxi.toStringAsFixed(1)} ${sensor.unit}',
+                            valeur: maxi,
+                            unite: sensor.unit,
                             icone: Icons.north_east_rounded,
                             couleur: Palette.ambre,
                           ),
@@ -281,28 +283,30 @@ class SensorScreen extends StatelessWidget {
                   const SizedBox(height: 14),
                   Apparition(
                     delai: 330,
-                    child: SizedBox(
-                      width: double.infinity,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: Palette.action,
-                          borderRadius: BorderRadius.circular(18),
-                          boxShadow:
-                              ombreGlow(Palette.vert, alpha: 60, flou: 14),
-                        ),
-                        child: FilledButton.icon(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: Colors.transparent,
-                            shadowColor: Colors.transparent,
+                    child: Appui(
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: Palette.action,
+                            borderRadius: BorderRadius.circular(18),
+                            boxShadow:
+                                ombreGlow(Palette.vert, alpha: 60, flou: 14),
                           ),
-                          icon: const Icon(Icons.history_rounded),
-                          label: const Text('Voir l’historique'),
-                          onPressed: () => Navigator.push(
-                            context,
-                            RouteGlissement<void>(
-                              page: MeasurementScreen(
-                                deviceId: deviceId,
-                                sensor: sensor,
+                          child: FilledButton.icon(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: Colors.transparent,
+                              shadowColor: Colors.transparent,
+                            ),
+                            icon: const Icon(Icons.history_rounded),
+                            label: const Text('Voir l’historique'),
+                            onPressed: () => Navigator.push(
+                              context,
+                              RouteGlissement<void>(
+                                page: MeasurementScreen(
+                                  deviceId: deviceId,
+                                  sensor: sensor,
+                                ),
                               ),
                             ),
                           ),
@@ -324,13 +328,15 @@ class _CarteStatistique extends StatelessWidget {
   const _CarteStatistique({
     required this.libelle,
     required this.valeur,
+    required this.unite,
     required this.icone,
     required this.couleur,
     this.sousInfo,
   });
 
   final String libelle;
-  final String valeur;
+  final double valeur;
+  final String unite;
   final IconData icone;
   final Color couleur;
   final String? sousInfo;
@@ -363,8 +369,9 @@ class _CarteStatistique extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 6),
-          Text(
-            valeur,
+          ChiffreAnime(
+            valeur: valeur,
+            unite: unite,
             style: const TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w800,

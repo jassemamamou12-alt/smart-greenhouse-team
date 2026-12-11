@@ -896,13 +896,26 @@ class _EtatActionneur extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text(
-                  libelle,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w800,
-                    color: actif ? Palette.encre : Palette.brume,
-                  ),
+                Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: Text(
+                        libelle,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w800,
+                          color: actif ? Palette.encre : Palette.brume,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    if (actif)
+                      PastilleRespirante(
+                        couleur: couleur,
+                        taille: 7,
+                        actif: true,
+                      ),
+                  ],
                 ),
                 Text(
                   sousLibelle,

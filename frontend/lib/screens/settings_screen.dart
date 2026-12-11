@@ -239,29 +239,32 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                                 ),
                                               ),
                                               for (final int sec in <int>[10, 30, 60]) ...<Widget>[
-                                                GestureDetector(
-                                                  onTap: () =>
-                                                      setState(() => _frequenceSecondes = sec),
-                                                  child: Container(
-                                                    margin: const EdgeInsets.only(left: 6),
-                                                    padding: const EdgeInsets.symmetric(
-                                                      horizontal: 10,
-                                                      vertical: 5,
-                                                    ),
-                                                    decoration: BoxDecoration(
-                                                      color: _frequenceSecondes == sec
-                                                          ? Palette.vertProfond
-                                                          : Palette.sable,
-                                                      borderRadius: BorderRadius.circular(999),
-                                                    ),
-                                                    child: Text(
-                                                      '${sec}s',
-                                                      style: TextStyle(
-                                                        fontSize: 12,
-                                                        fontWeight: FontWeight.w700,
+                                                Appui(
+                                                  child: GestureDetector(
+                                                    onTap: () =>
+                                                        setState(() => _frequenceSecondes = sec),
+                                                    child: AnimatedContainer(
+                                                      duration: const Duration(milliseconds: 200),
+                                                      margin: const EdgeInsets.only(left: 6),
+                                                      padding: const EdgeInsets.symmetric(
+                                                        horizontal: 10,
+                                                        vertical: 5,
+                                                      ),
+                                                      decoration: BoxDecoration(
                                                         color: _frequenceSecondes == sec
-                                                            ? Colors.white
-                                                            : Palette.encre,
+                                                            ? Palette.vertProfond
+                                                            : Palette.sable,
+                                                        borderRadius: BorderRadius.circular(999),
+                                                      ),
+                                                      child: Text(
+                                                        '${sec}s',
+                                                        style: TextStyle(
+                                                          fontSize: 12,
+                                                          fontWeight: FontWeight.w700,
+                                                          color: _frequenceSecondes == sec
+                                                              ? Colors.white
+                                                              : Palette.encre,
+                                                        ),
                                                       ),
                                                     ),
                                                   ),
@@ -328,12 +331,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                           ],
                                         ),
                                         const SizedBox(height: 12),
-                                        SizedBox(
-                                          width: double.infinity,
-                                          child: OutlinedButton.icon(
-                                            onPressed: _testerApi,
-                                            icon: const Icon(Icons.network_check_rounded, size: 18),
-                                            label: const Text('Tester la connexion API'),
+                                        Appui(
+                                          child: SizedBox(
+                                            width: double.infinity,
+                                            child: OutlinedButton.icon(
+                                              onPressed: _testerApi,
+                                              icon: const Icon(Icons.network_check_rounded, size: 18),
+                                              label: const Text('Tester la connexion API'),
+                                            ),
                                           ),
                                         ),
                                         const Padding(
@@ -383,7 +388,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const SizedBox(height: 16),
                 Apparition(
                   delai: 270,
-                  child: Container(
+                  child: Appui(
+                    intensite: 0.97,
+                    child: Container(
                                     decoration: BoxDecoration(
                                       gradient: Palette.chaud,
                                       borderRadius: BorderRadius.circular(22),
@@ -430,6 +437,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                         onTap: _seDeconnecter,
                                       ),
                                     ),
+                    ),
                   ),
                 ),
               ],

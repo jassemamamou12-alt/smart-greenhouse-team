@@ -45,13 +45,15 @@ class CarteAppareil extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Material(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        child: InkWell(
-          onTap: onTap,
+      child: Appui(
+        intensite: 0.98,
+        child: Material(
+          color: Colors.white,
           borderRadius: BorderRadius.circular(24),
-          child: Container(
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(24),
+            child: Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(24),
@@ -263,6 +265,7 @@ class CarteAppareil extends StatelessWidget {
               ],
             ),
           ),
+        ),
         ),
       ),
     );

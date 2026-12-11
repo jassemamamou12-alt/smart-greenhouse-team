@@ -211,8 +211,8 @@ class _MeasurementScreenState extends State<MeasurementScreen> {
                                                 Container(
                                                   padding:
                                                       const EdgeInsets.symmetric(
-                                                    horizontal: 7,
-                                                    vertical: 2,
+                                                    horizontal: 8,
+                                                    vertical: 3,
                                                   ),
                                                   decoration: BoxDecoration(
                                                     gradient: Palette.doux,
@@ -220,15 +220,26 @@ class _MeasurementScreenState extends State<MeasurementScreen> {
                                                         BorderRadius.circular(
                                                             999),
                                                   ),
-                                                  child: const Text(
-                                                    'Dernier',
-                                                    style: TextStyle(
-                                                      fontSize: 10.5,
-                                                      fontWeight:
-                                                          FontWeight.w700,
-                                                      color:
-                                                          Palette.vertProfond,
-                                                    ),
+                                                  child: const Row(
+                                                    mainAxisSize:
+                                                        MainAxisSize.min,
+                                                    children: <Widget>[
+                                                      PastilleRespirante(
+                                                        couleur: Palette.vert,
+                                                        taille: 6,
+                                                      ),
+                                                      SizedBox(width: 5),
+                                                      Text(
+                                                        'Dernier',
+                                                        style: TextStyle(
+                                                          fontSize: 10.5,
+                                                          fontWeight:
+                                                              FontWeight.w700,
+                                                          color: Palette
+                                                              .vertProfond,
+                                                        ),
+                                                      ),
+                                                    ],
                                                   ),
                                                 ),
                                               ],

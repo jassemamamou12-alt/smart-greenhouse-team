@@ -1,5 +1,10 @@
+import 'dart:math' as math;
+import 'dart:ui' show PathMetric;
+
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:material_ui/material_ui.dart';
+
+import '../theme/app_theme.dart';
 
 /// Transition d'ecran : fondu + glissement lateral discret vers la gauche.
 ///
@@ -273,4 +278,176 @@ class _AppuiState extends State<Appui> {
       ),
     );
   }
+}
+
+/// Arriere-plan anime signature de Smart Greenhouse (meme langage visuel
+/// que l'ecran d'entree : grille architecturale, arches de serre, orbes qui
+/// derivent doucement et impulsion lumineuse parcourant le circuit IoT).
+class FondSerreAnime extends StatefulWidget {
+  const FondSerreAnime({
+    super.key,
+    this.nombreArches = 2,
+    this.opacite = 1.0,
+  });
+
+  final int nombreArches;
+  final double opacite;
+
+  @override
+  State<FondSerreAnime> createState() => _FondSerreAnimeState();
+}
+
+class _FondSerreAnimeState extends State<FondSerreAnime>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _boucle = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 5200),
+  )..repeat();
+
+  @override
+  void dispose() {
+    _boucle.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: AnimatedBuilder(
+        animation: _boucle,
+        builder: (BuildContext context, Widget? _) {
+          return CustomPaint(
+            painter: _FondSerrePainter(
+              progression: _boucle.value,
+              nombreArches: widget.nombreArches,
+              opacite: widget.opacite,
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _FondSerrePainter extends CustomPainter {
+  const _FondSerrePainter({
+    required this.progression,
+    required this.nombreArches,
+    required this.opacite,
+  });
+
+  final double progression;
+  final int nombreArches;
+  final double opacite;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final double a = opacite.clamp(0.0, 1.0);
+
+    // 1. Orbes lumineuses en derive douce
+    final double dy1 = math.sin(progression * 2 * math.pi) * 10;
+    final double dy2 = math.cos(progression * 2 * math.pi) * 8;
+    canvas.drawCircle(
+      Offset(size.width * 0.88, size.height * 0.18 + dy1),
+      size.height * 0.42,
+      Paint()..color = Colors.white.withAlpha((16 * a).round()),
+    );
+    canvas.drawCircle(
+      Offset(size.width * 0.10, size.height * 0.88 + dy2),
+      size.height * 0.34,
+      Paint()..color = Palette.menthe.withAlpha((20 * a).round()),
+    );
+
+    // 2. Grille architecturale legere
+    final Paint grille = Paint()
+      ..color = Colors.white.withAlpha((11 * a).round())
+      ..strokeWidth = 1;
+    const double pas = 36;
+    for (double x = 0; x < size.width; x += pas) {
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), grille);
+    }
+    for (double y = 0; y < size.height; y += pas) {
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), grille);
+    }
+
+    // 3. Arches de serre stylisees
+    final Paint archePaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2
+      ..color = Palette.menthe.withAlpha((28 * a).round());
+    for (int i = 0; i < nombreArches; i++) {
+      final double dx = (i - (nombreArches - 1) / 2) * 38.0;
+      final Path arche = Path()
+        ..moveTo(size.width * 0.18 + dx, size.height * 0.94)
+        ..lineTo(size.width * 0.18 + dx, size.height * 0.50)
+        ..quadraticBezierTo(
+          size.width * 0.54 + dx * 0.4,
+          size.height * 0.12,
+          size.width * 0.88 + dx * 0.3,
+          size.height * 0.50,
+        )
+        ..lineTo(size.width * 0.88 + dx * 0.3, size.height * 0.94);
+      canvas.drawPath(arche, archePaint);
+    }
+
+    // 4. Circuit IoT lumineux parcouru par une impulsion continue
+    final Path trajet = Path()
+      ..moveTo(-16, size.height * 0.78)
+      ..cubicTo(
+        size.width * 0.25,
+        size.height * 0.55,
+        size.width * 0.48,
+        size.height * 0.92,
+        size.width * 0.74,
+        size.height * 0.60,
+      )
+      ..quadraticBezierTo(
+        size.width * 0.90,
+        size.height * 0.40,
+        size.width + 16,
+        size.height * 0.52,
+      );
+
+    canvas.drawPath(
+      trajet,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.8
+        ..color = Palette.lime.withAlpha((42 * a).round()),
+    );
+
+    for (final PathMetric pm in trajet.computeMetrics()) {
+      final double pos = pm.length * progression;
+      final double debutSillage = math.max(0, pos - pm.length * 0.18);
+      final Path sillage = pm.extractPath(debutSillage, pos);
+      canvas.drawPath(
+        sillage,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.8
+          ..strokeCap = StrokeCap.round
+          ..color = Palette.lime.withAlpha((185 * a).round()),
+      );
+      final tangent = pm.getTangentForOffset(pos);
+      if (tangent != null) {
+        canvas.drawCircle(
+          tangent.position,
+          8,
+          Paint()..color = Palette.lime.withAlpha((52 * a).round()),
+        );
+        canvas.drawCircle(
+          tangent.position,
+          3.6,
+          Paint()..color = Colors.white.withAlpha((235 * a).round()),
+        );
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _FondSerrePainter oldDelegate) =>
+      oldDelegate.progression != progression ||
+      oldDelegate.nombreArches != nombreArches ||
+      oldDelegate.opacite != opacite;
 }
