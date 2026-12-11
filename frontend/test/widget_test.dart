@@ -212,6 +212,9 @@ void main() {
   testWidgets('ecran d’entree : presentation puis acces a la connexion',
       (WidgetTester tester) async {
     await _pump(tester, intro: true);
+    // Splash (2 s) + cascade de presentation (~2,9 s) : on laisse le
+    // temps a toute la sequence de se derouler avant d'asserter.
+    await _stabiliser(tester);
     await _stabiliser(tester);
 
     expect(find.text('Smart Greenhouse'), findsOneWidget);
