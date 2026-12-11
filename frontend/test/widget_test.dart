@@ -179,7 +179,11 @@ Future<void> _pump(WidgetTester tester, {ApiClient? api}) async {
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
-    SmartGreenhouseApp(apiClient: api ?? _FakeApiClient()),
+    SmartGreenhouseApp(
+      apiClient: api ?? _FakeApiClient(),
+      // L'ecran d'entree est purement visuel : on va directement au login.
+      introActivee: false,
+    ),
   );
 }
 
