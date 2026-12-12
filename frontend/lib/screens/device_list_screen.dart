@@ -7,8 +7,10 @@ import '../providers/devices_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/capteurs.dart';
 import '../widgets/carte_appareil.dart';
+import '../widgets/effets.dart';
 import '../widgets/etat_vide.dart';
 import '../widgets/section_titre.dart';
+import '../widgets/squelette.dart';
 import 'device_details_screen.dart';
 
 enum _FiltreSerre { toutes, actives, horsLigne, alertes }
@@ -32,7 +34,7 @@ class _DeviceListScreenState extends State<DeviceListScreen> {
   }
 
   bool _aAlerte(DevicesProvider provider, Device device) {
-    if (!device.isActive) return false;
+    if (!device.enLigne) return false;
     return provider.dernieresValeurs(device.id).any(
           (Measurement m) =>
               evaluerMesure(m.sensor, m.value) != EtatMesure.normale,
@@ -44,8 +46,8 @@ class _DeviceListScreenState extends State<DeviceListScreen> {
     return devices.where((Device d) {
       final bool matchFiltre = switch (_filtre) {
         _FiltreSerre.toutes => true,
-        _FiltreSerre.actives => d.isActive,
-        _FiltreSerre.horsLigne => !d.isActive,
+        _FiltreSerre.actives => d.enLigne,
+        _FiltreSerre.horsLigne => !d.enLigne,
         _FiltreSerre.alertes => _aAlerte(provider, d),
       };
       if (!matchFiltre) return false;
@@ -62,7 +64,7 @@ class _DeviceListScreenState extends State<DeviceListScreen> {
       body: Consumer<DevicesProvider>(
         builder: (BuildContext context, DevicesProvider provider, _) {
           final List<Device> devices = provider.devices;
-          final int actifs = devices.where((Device d) => d.isActive).length;
+          final int actifs = devices.where((Device d) => d.enLigne).length;
           final int alertes =
               devices.where((Device d) => _aAlerte(provider, d)).length;
           final int totalCapteurs = devices.fold<int>(
@@ -108,9 +110,7 @@ class _DeviceListScreenState extends State<DeviceListScreen> {
                 child: switch (provider.etat) {
                   ChargementEtat.initial ||
                   ChargementEtat.enCours =>
-                    const Center(
-                      child: CircularProgressIndicator(color: Palette.vert),
-                    ),
+                    const Center(child: SqueletteCartes()),
                   ChargementEtat.erreur => EtatVide(
                       icone: Icons.cloud_off_rounded,
                       message: provider.messageErreur ?? 'Erreur de chargement',
@@ -124,7 +124,7 @@ class _DeviceListScreenState extends State<DeviceListScreen> {
                     ),
                   ChargementEtat.succes => RefreshIndicator(
                       color: Palette.vert,
-                      onRefresh: provider.charger,
+                      onRefresh: provider.rafraichirSilencieusement,
                       child: ListView(
                         padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
                         children: <Widget>[
@@ -189,19 +189,26 @@ class _DeviceListScreenState extends State<DeviceListScreen> {
                               ),
                             )
                           else
-                            for (final Device device in filtres)
-                              CarteAppareil(
-                                device: device,
-                                commandeEnAttente:
-                                    provider.aCommandeEnAttente(device.id),
-                                dernieresMesures: device.isActive
-                                    ? provider.dernieresValeurs(device.id)
-                                    : const <Measurement>[],
-                                onTap: () => Navigator.push(
-                                  context,
-                                  MaterialPageRoute<void>(
-                                    builder: (_) =>
-                                        DeviceDetailsScreen(deviceId: device.id),
+                            for (final MapEntry<int, Device> entree
+                                in filtres.asMap().entries)
+                              Apparition(
+                                delai: 100 +
+                                    (entree.key > 4 ? 4 : entree.key) * 60,
+                                child: CarteAppareil(
+                                  device: entree.value,
+                                  commandeEnAttente:
+                                      provider.aCommandeEnAttente(
+                                          entree.value.id),
+                                  dernieresMesures: entree.value.enLigne
+                                      ? provider.dernieresValeurs(
+                                          entree.value.id)
+                                      : const <Measurement>[],
+                                  onTap: () => Navigator.push(
+                                    context,
+                                    RouteGlissement<void>(
+                                      page: DeviceDetailsScreen(
+                                          deviceId: entree.value.id),
+                                    ),
                                   ),
                                 ),
                               ),
@@ -233,27 +240,29 @@ class _ChipFiltre extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        decoration: BoxDecoration(
-          color: selectionne ? couleurAccent : Colors.white,
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(
-            color: selectionne ? couleurAccent : Palette.encre.withAlpha(16),
+    return Appui(
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: BoxDecoration(
+            color: selectionne ? couleurAccent : Colors.white,
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+              color: selectionne ? couleurAccent : Palette.encre.withAlpha(16),
+            ),
+            boxShadow: selectionne
+                ? ombreGlow(couleurAccent, alpha: 45, flou: 10)
+                : null,
           ),
-          boxShadow: selectionne
-              ? ombreGlow(couleurAccent, alpha: 45, flou: 10)
-              : null,
-        ),
-        child: Text(
-          libelle,
-          style: TextStyle(
-            fontSize: 12.5,
-            fontWeight: FontWeight.w700,
-            color: selectionne ? Colors.white : Palette.encre,
+          child: Text(
+            libelle,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+              color: selectionne ? Colors.white : Palette.encre,
+            ),
           ),
         ),
       ),

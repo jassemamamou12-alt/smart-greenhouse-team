@@ -28,6 +28,19 @@ class Device {
 
   final List<Sensor> sensors;
 
+  /// Statut d'affichage « en ligne ».
+  ///
+  /// Le seed backend positionne `isActive` a `false` alors que l'ESP32
+  /// publie en continu : on considere donc la serre en ligne si l'API le
+  /// signale actif **ou** si une mesure a ete recue dans les 2 dernieres
+  /// minutes (`lastSeenAt`).
+  bool get enLigne {
+    if (isActive) return true;
+    final DateTime? vu = lastSeenAt;
+    if (vu == null) return false;
+    return DateTime.now().difference(vu.toLocal()).inSeconds < 120;
+  }
+
   factory Device.fromJson(Map<String, dynamic> json) => Device(
         id: json['id'] as int,
         name: json['name'] as String,

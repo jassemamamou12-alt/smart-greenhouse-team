@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../providers/auth_provider.dart';
 import '../theme/app_theme.dart';
+import '../widgets/effets.dart';
 
 /// Ecran 1/7 — connexion a l'application.
 ///
@@ -54,14 +55,6 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  Widget _cercle(double taille, Color couleur) {
-    return Container(
-      width: taille,
-      height: taille,
-      decoration: BoxDecoration(shape: BoxShape.circle, color: couleur),
-    );
-  }
-
   Widget _pastille(IconData icone, String texte, Color couleur) {
     return Column(
       children: <Widget>[
@@ -95,32 +88,14 @@ class _LoginScreenState extends State<LoginScreen> {
       backgroundColor: Palette.sable,
       body: Stack(
         children: <Widget>[
-          // ----- En-tete botanique en vague -----
+          // ----- En-tete botanique en vague avec scene animee -----
           ClipPath(
             clipper: _VagueClipper(),
             child: Container(
               height: 350,
               width: double.infinity,
               decoration: const BoxDecoration(gradient: Palette.hero),
-              child: Stack(
-                children: <Widget>[
-                  Positioned(
-                    top: -50,
-                    right: -30,
-                    child: _cercle(180, Colors.white.withAlpha(20)),
-                  ),
-                  Positioned(
-                    top: 100,
-                    left: -55,
-                    child: _cercle(140, Palette.menthe.withAlpha(24)),
-                  ),
-                  Positioned(
-                    top: 46,
-                    right: 105,
-                    child: _cercle(44, Colors.white.withAlpha(28)),
-                  ),
-                ],
-              ),
+              child: const FondSerreAnime(nombreArches: 2, opacite: 0.95),
             ),
           ),
 
@@ -135,53 +110,63 @@ class _LoginScreenState extends State<LoginScreen> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
-                      // Badge logo + identite
-                      Container(
-                        padding: const EdgeInsets.all(4),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withAlpha(32),
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: Palette.menthe.withAlpha(140),
-                            width: 1.8,
+                      // Badge logo + identite (entree en cascade)
+                      Hero(
+                        tag: 'smart-greenhouse-logo',
+                        child: Container(
+                          padding: const EdgeInsets.all(4),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withAlpha(32),
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: Palette.menthe.withAlpha(140),
+                              width: 1.8,
+                            ),
+                            boxShadow:
+                                ombreGlow(Palette.menthe, alpha: 65, flou: 24),
                           ),
-                          boxShadow: ombreGlow(Palette.menthe, alpha: 65, flou: 24),
-                        ),
-                        child: ClipOval(
-                          child: Image.asset(
-                            'assets/logo.png',
-                            width: 72,
-                            height: 72,
-                            fit: BoxFit.cover,
+                          child: ClipOval(
+                            child: Image.asset(
+                              'assets/logo.png',
+                              width: 72,
+                              height: 72,
+                              fit: BoxFit.cover,
+                            ),
                           ),
                         ),
                       ),
                       const SizedBox(height: 14),
-                      const Text(
-                        'Smart Greenhouse',
-                        style: TextStyle(
-                          fontSize: 29,
-                          fontWeight: FontWeight.w800,
-                          color: Colors.white,
-                          letterSpacing: -0.4,
+                      Apparition(
+                        delai: 90,
+                        child: const Text(
+                          'Smart Greenhouse',
+                          style: TextStyle(
+                            fontSize: 29,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                            letterSpacing: -0.4,
+                          ),
                         ),
                       ),
                       const SizedBox(height: 5),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withAlpha(24),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Text(
-                          'Votre serre, connectée et sous contrôle',
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: Colors.white.withAlpha(230),
-                            fontWeight: FontWeight.w500,
+                      Apparition(
+                        delai: 170,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withAlpha(24),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            'Votre serre, connectée et sous contrôle',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: Colors.white.withAlpha(230),
+                              fontWeight: FontWeight.w500,
+                            ),
                           ),
                         ),
                       ),
@@ -404,25 +389,37 @@ class _LoginScreenState extends State<LoginScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                         children: <Widget>[
-                          _pastille(
-                            Icons.thermostat_rounded,
-                            'Climat',
-                            const Color(0xFFEA580C),
+                          Apparition(
+                            delai: 220,
+                            child: _pastille(
+                              Icons.thermostat_rounded,
+                              'Climat',
+                              const Color(0xFFEA580C),
+                            ),
                           ),
-                          _pastille(
-                            Icons.water_drop_rounded,
-                            'Arrosage',
-                            Palette.ciel,
+                          Apparition(
+                            delai: 280,
+                            child: _pastille(
+                              Icons.water_drop_rounded,
+                              'Arrosage',
+                              Palette.ciel,
+                            ),
                           ),
-                          _pastille(
-                            Icons.wb_sunny_rounded,
-                            'Lumière',
-                            Palette.ambre,
+                          Apparition(
+                            delai: 340,
+                            child: _pastille(
+                              Icons.wb_sunny_rounded,
+                              'Lumière',
+                              Palette.ambre,
+                            ),
                           ),
-                          _pastille(
-                            Icons.grass_rounded,
-                            'Substrat',
-                            Palette.vert,
+                          Apparition(
+                            delai: 400,
+                            child: _pastille(
+                              Icons.grass_rounded,
+                              'Substrat',
+                              Palette.vert,
+                            ),
                           ),
                         ],
                       ),

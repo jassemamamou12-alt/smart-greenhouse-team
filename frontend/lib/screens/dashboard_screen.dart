@@ -13,9 +13,11 @@ import '../theme/app_theme.dart';
 import '../widgets/badge_statut_api.dart';
 import '../widgets/capteurs.dart';
 import '../widgets/carte_appareil.dart';
+import '../widgets/effets.dart';
 import '../widgets/etat_vide.dart';
 import '../widgets/graphiques.dart';
 import '../widgets/section_titre.dart';
+import '../widgets/squelette.dart';
 import 'device_details_screen.dart';
 import 'sensor_screen.dart';
 
@@ -34,36 +36,39 @@ class DashboardScreen extends StatefulWidget {
 class _DashboardScreenState extends State<DashboardScreen> {
   ApiStatus _statusApi = ApiStatus.unknown;
   int? _serreSelectionneeId;
-  Timer? _timerRafraichissement;
+  Timer? _timerSanteApi;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      // Les donnees sont rafraichies en arriere-plan par le polling du
+      // DevicesProvider (2 s avec commande en attente, ~14 s sinon).
       context.read<DevicesProvider>().charger();
-      _verifierApi();
+      _verifierApi(premierAppel: true);
     });
-    _timerRafraichissement = Timer.periodic(
-      const Duration(seconds: 15),
-      (_) {
-        if (!mounted) return;
-        context.read<DevicesProvider>().rafraichirSilencieusement();
-      },
-    );
+    // Le badge « API en ligne » est reverifie chaque minute : apres un
+    // cold start Render il peut changer sans qu'on recharge l'ecran.
+    _timerSanteApi = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (mounted) _verifierApi();
+    });
   }
 
   @override
   void dispose() {
-    _timerRafraichissement?.cancel();
+    _timerSanteApi?.cancel();
     super.dispose();
   }
 
-  Future<void> _verifierApi() async {
-    setState(() => _statusApi = ApiStatus.checking);
+  Future<void> _verifierApi({bool premierAppel = false}) async {
+    if (premierAppel) setState(() => _statusApi = ApiStatus.checking);
     final bool ok = await context.read<ApiClient>().checkHealth();
     if (!mounted) return;
-    setState(() => _statusApi = ok ? ApiStatus.online : ApiStatus.offline);
+    final ApiStatus suivant = ok ? ApiStatus.online : ApiStatus.offline;
+    // Uniquement si le statut change : evite un clignotement
+    // « Connexion... » a chaque minute.
+    if (suivant != _statusApi) setState(() => _statusApi = suivant);
   }
 
   @override
@@ -76,22 +81,23 @@ class _DashboardScreenState extends State<DashboardScreen> {
         builder: (BuildContext context, DevicesProvider provider, _) {
           return Column(
             children: <Widget>[
-              _HeroDashboard(
-                nomUtilisateur: auth.utilisateur?.nom,
-                statusApi: _statusApi,
-                onReverifier: _verifierApi,
-                onReglages: () => Navigator.pushNamed(context, '/settings'),
-                nombreAppareils: provider.devices.length,
-                nombreActifs: provider.nombreAppareilsActifs(),
-                onTapFlotte: () => Navigator.pushNamed(context, '/devices'),
+              Apparition(
+                child: _HeroDashboard(
+                  nomUtilisateur: auth.utilisateur?.nom,
+                  statusApi: _statusApi,
+                  onReverifier: _verifierApi,
+                  onReglages: () =>
+                      Navigator.pushNamed(context, '/settings'),
+                  nombreAppareils: provider.devices.length,
+                  nombreActifs: provider.nombreAppareilsActifs(),
+                  onTapFlotte: () => Navigator.pushNamed(context, '/devices'),
+                ),
               ),
               Expanded(
                 child: switch (provider.etat) {
                   ChargementEtat.initial ||
                   ChargementEtat.enCours =>
-                    const Center(
-                      child: CircularProgressIndicator(color: Palette.vert),
-                    ),
+                    const Center(child: SqueletteCartes()),
                   ChargementEtat.erreur => EtatVide(
                       icone: Icons.cloud_off_rounded,
                       message: provider.messageErreur ?? 'Erreur inconnue',
@@ -149,29 +155,8 @@ class _HeroDashboard extends StatelessWidget {
         decoration: const BoxDecoration(gradient: Palette.hero),
         child: Stack(
           children: <Widget>[
-            Positioned(
-              top: -45,
-              right: -25,
-              child: Container(
-                width: 170,
-                height: 170,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.white.withAlpha(18),
-                ),
-              ),
-            ),
-            Positioned(
-              bottom: -35,
-              left: -30,
-              child: Container(
-                width: 120,
-                height: 120,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Palette.menthe.withAlpha(22),
-                ),
-              ),
+            const Positioned.fill(
+              child: FondSerreAnime(nombreArches: 2, opacite: 0.9),
             ),
             SafeArea(
               bottom: false,
@@ -183,22 +168,25 @@ class _HeroDashboard extends StatelessWidget {
                     // Barre superieure
                     Row(
                       children: <Widget>[
-                        Container(
-                          padding: const EdgeInsets.all(2.5),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withAlpha(30),
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(
-                              color: Palette.menthe.withAlpha(110),
+                        Hero(
+                          tag: 'smart-greenhouse-logo',
+                          child: Container(
+                            padding: const EdgeInsets.all(2.5),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withAlpha(30),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: Palette.menthe.withAlpha(110),
+                              ),
                             ),
-                          ),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(11),
-                            child: Image.asset(
-                              'assets/logo.png',
-                              width: 34,
-                              height: 34,
-                              fit: BoxFit.cover,
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(11),
+                              child: Image.asset(
+                                'assets/logo.png',
+                                width: 34,
+                                height: 34,
+                                fit: BoxFit.cover,
+                              ),
                             ),
                           ),
                         ),
@@ -353,7 +341,7 @@ class _ContenuDashboard extends StatelessWidget {
   final Future<void> Function() onActualiserTout;
 
   List<Device> get _serresActives =>
-      provider.devices.where((Device d) => d.isActive).toList();
+      provider.devices.where((Device d) => d.enLigne).toList();
 
   Device? get _serrePrincipale {
     if (serreSelectionneeId != null) {
@@ -385,33 +373,39 @@ class _ContenuDashboard extends StatelessWidget {
 
     return RefreshIndicator(
       color: Palette.vert,
-      onRefresh: onActualiserTout,
+      // Rafraichissement silencieux : le polling du provider tourne deja
+      // en arriere-plan, pas besoin d'afficher le squelette de chargement.
+      onRefresh: () => provider.rafraichirSilencieusement(),
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
         children: <Widget>[
           // Bandeau d'alerte agronomique s'il y a un seuil depasse
           if (alerte != null)
-            _BandeauAlerte(
-              device: alerte.device,
-              measurement: alerte.measurement,
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute<void>(
-                  builder: (_) =>
-                      DeviceDetailsScreen(deviceId: alerte.device.id),
+            Apparition(
+              child: _BandeauAlerte(
+                device: alerte.device,
+                measurement: alerte.measurement,
+                onTap: () => Navigator.push(
+                  context,
+                  RouteGlissement<void>(
+                    page: DeviceDetailsScreen(deviceId: alerte.device.id),
+                  ),
                 ),
               ),
             ),
 
           if (serre != null && dernieres.isNotEmpty) ...<Widget>[
-            SectionTitre(
-              titre: 'Dernières mesures — ${serre.name}',
-              sousTitre: serre.location ?? 'Suivi temps réel des capteurs',
-              action: 'Détails',
-              onAction: () => Navigator.push(
-                context,
-                MaterialPageRoute<void>(
-                  builder: (_) => DeviceDetailsScreen(deviceId: serre.id),
+            Apparition(
+              delai: 60,
+              child: SectionTitre(
+                titre: 'Dernières mesures — ${serre.name}',
+                sousTitre: serre.location ?? 'Suivi temps réel des capteurs',
+                action: 'Détails',
+                onAction: () => Navigator.push(
+                  context,
+                  RouteGlissement<void>(
+                    page: DeviceDetailsScreen(deviceId: serre.id),
+                  ),
                 ),
               ),
             ),
@@ -446,42 +440,50 @@ class _ContenuDashboard extends StatelessWidget {
               crossAxisSpacing: 10,
               childAspectRatio: 1.22,
               children: <Widget>[
-                for (final Measurement m in dernieres)
-                  _CarteMesure(
-                    measurement: m,
-                    historique: provider
-                        .mesures(serre.id, m.sensor)
-                        .map((Measurement e) => e.value)
-                        .toList(),
-                    onTap: () {
-                      final Sensor sensor = serre.sensors.firstWhere(
-                        (Sensor s) => s.type == m.sensor,
-                        orElse: () => Sensor(
-                          id: m.id,
-                          type: m.sensor,
-                          unit: m.unit,
-                        ),
-                      );
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute<void>(
-                          builder: (_) => SensorScreen(
-                            deviceId: serre.id,
-                            sensor: sensor,
+                for (final MapEntry<int, Measurement> entree
+                    in dernieres.asMap().entries)
+                  Apparition(
+                    delai: 80 + entree.key * 55,
+                    child: _CarteMesure(
+                      measurement: entree.value,
+                      historique: provider
+                          .mesures(serre.id, entree.value.sensor)
+                          .map((Measurement e) => e.value)
+                          .toList(),
+                      onTap: () {
+                        final Measurement m = entree.value;
+                        final Sensor sensor = serre.sensors.firstWhere(
+                          (Sensor s) => s.type == m.sensor,
+                          orElse: () => Sensor(
+                            id: m.id,
+                            type: m.sensor,
+                            unit: m.unit,
                           ),
-                        ),
-                      );
-                    },
+                        );
+                        Navigator.push(
+                          context,
+                          RouteGlissement<void>(
+                            page: SensorScreen(
+                              deviceId: serre.id,
+                              sensor: sensor,
+                            ),
+                          ),
+                        );
+                      },
+                    ),
                   ),
               ],
             ),
           ],
 
-          SectionTitre(
-            titre: 'Appareils',
-            sousTitre: 'Touchez une serre pour piloter l’arrosage',
-            action: 'Tout voir',
-            onAction: () => Navigator.pushNamed(context, '/devices'),
+          Apparition(
+            delai: 140,
+            child: SectionTitre(
+              titre: 'Appareils',
+              sousTitre: 'Touchez une serre pour piloter l’arrosage',
+              action: 'Tout voir',
+              onAction: () => Navigator.pushNamed(context, '/devices'),
+            ),
           ),
           if (provider.devices.isEmpty)
             EtatVide(
@@ -492,19 +494,25 @@ class _ContenuDashboard extends StatelessWidget {
               onReessayer: onActualiserTout,
             )
           else
-            for (final Device device in provider.devices)
-              CarteAppareil(
-              device: device,
-              commandeEnAttente: provider.aCommandeEnAttente(device.id),
-              dernieresMesures:
-                  device.isActive ? provider.dernieresValeurs(device.id) : const <Measurement>[],
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute<void>(
-                  builder: (_) => DeviceDetailsScreen(deviceId: device.id),
+            for (final MapEntry<int, Device> entree
+                in provider.devices.asMap().entries)
+              Apparition(
+                delai: 190 + (entree.key > 3 ? 3 : entree.key) * 70,
+                child: CarteAppareil(
+                  device: entree.value,
+                  commandeEnAttente:
+                      provider.aCommandeEnAttente(entree.value.id),
+                  dernieresMesures: entree.value.enLigne
+                      ? provider.dernieresValeurs(entree.value.id)
+                      : const <Measurement>[],
+                  onTap: () => Navigator.push(
+                    context,
+                    RouteGlissement<void>(
+                      page: DeviceDetailsScreen(deviceId: entree.value.id),
+                    ),
+                  ),
                 ),
               ),
-            ),
         ],
       ),
     );
@@ -596,9 +604,10 @@ class _PiluleSerre extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
+    return Appui(
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
         duration: const Duration(milliseconds: 220),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
@@ -633,6 +642,7 @@ class _PiluleSerre extends StatelessWidget {
             ),
           ],
         ),
+        ),
       ),
     );
   }
@@ -659,13 +669,15 @@ class _CarteMesure extends StatelessWidget {
     final Color couleurCourbe =
         alerte ? Palette.corail : couleurIdentiteCapteur(measurement.sensor);
 
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(22),
-      child: InkWell(
-        onTap: onTap,
+    return Appui(
+      intensite: 0.97,
+      child: Material(
+        color: Colors.white,
         borderRadius: BorderRadius.circular(22),
-        child: Container(
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(22),
+          child: Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(22),
@@ -712,8 +724,9 @@ class _CarteMesure extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.baseline,
                 textBaseline: TextBaseline.alphabetic,
                 children: <Widget>[
-                  Text(
-                    measurement.value.toStringAsFixed(1),
+                  ChiffreAnime(
+                    valeur: measurement.value,
+                    unite: '',
                     style: TextStyle(
                       fontSize: 23,
                       fontWeight: FontWeight.w800,
@@ -721,7 +734,6 @@ class _CarteMesure extends StatelessWidget {
                       letterSpacing: -0.5,
                     ),
                   ),
-                  const SizedBox(width: 3),
                   Text(
                     measurement.unit,
                     style: TextStyle(
@@ -747,6 +759,7 @@ class _CarteMesure extends StatelessWidget {
             ],
           ),
         ),
+      ),
       ),
     );
   }

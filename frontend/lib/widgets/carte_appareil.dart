@@ -4,6 +4,7 @@ import '../models/device.dart';
 import '../models/measurement.dart';
 import '../theme/app_theme.dart';
 import 'capteurs.dart';
+import 'effets.dart';
 
 /// Carte elegante representant une serre connectee.
 ///
@@ -31,7 +32,7 @@ class CarteAppareil extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bool actif = device.isActive;
+    final bool actif = device.enLigne;
     final bool aAlerte = dernieresMesures.any(
       (Measurement m) => evaluerMesure(m.sensor, m.value) != EtatMesure.normale,
     );
@@ -44,13 +45,15 @@ class CarteAppareil extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Material(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        child: InkWell(
-          onTap: onTap,
+      child: Appui(
+        intensite: 0.98,
+        child: Material(
+          color: Colors.white,
           borderRadius: BorderRadius.circular(24),
-          child: Container(
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(24),
+            child: Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(24),
@@ -89,14 +92,11 @@ class CarteAppareil extends StatelessWidget {
                           Positioned(
                             right: 6,
                             bottom: 6,
-                            child: Container(
-                              width: 10,
-                              height: 10,
-                              decoration: BoxDecoration(
-                                color: couleurStatut,
-                                shape: BoxShape.circle,
-                                border: Border.all(color: Colors.white, width: 2),
-                              ),
+                            child: PastilleRespirante(
+                              couleur: couleurStatut,
+                              taille: 10,
+                              avecBordure: true,
+                              actif: actif,
                             ),
                           ),
                         ],
@@ -265,6 +265,7 @@ class CarteAppareil extends StatelessWidget {
               ],
             ),
           ),
+        ),
         ),
       ),
     );

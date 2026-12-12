@@ -5,10 +5,12 @@ import 'providers/auth_provider.dart';
 import 'providers/devices_provider.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/device_list_screen.dart';
+import 'screens/intro_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/settings_screen.dart';
 import 'services/api_client.dart';
 import 'theme/app_theme.dart';
+import 'widgets/effets.dart';
 
 void main() {
   runApp(const SmartGreenhouseApp());
@@ -20,9 +22,17 @@ void main() {
 /// le DevicesProvider et le badge d'etat : le jeton JWT pose au login
 /// est donc disponible partout.
 class SmartGreenhouseApp extends StatefulWidget {
-  const SmartGreenhouseApp({super.key, this.apiClient});
+  const SmartGreenhouseApp({
+    super.key,
+    this.apiClient,
+    this.introActivee = true,
+  });
 
   final ApiClient? apiClient;
+
+  /// Affiche l'ecran d'entree (splash + presentation) au demarrage.
+  /// Les tests le desactivent pour atteindre directement la connexion.
+  final bool introActivee;
 
   @override
   State<SmartGreenhouseApp> createState() => _SmartGreenhouseAppState();
@@ -55,12 +65,20 @@ class _SmartGreenhouseAppState extends State<SmartGreenhouseApp> {
         title: 'Smart Greenhouse',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.claire(),
-        initialRoute: '/login',
-        routes: <String, WidgetBuilder>{
-          '/login': (_) => const LoginScreen(),
-          '/dashboard': (_) => const DashboardScreen(),
-          '/devices': (_) => const DeviceListScreen(),
-          '/settings': (_) => const SettingsScreen(),
+        initialRoute: widget.introActivee ? '/intro' : '/login',
+        // Toutes les navigations passent par la transition maison
+        // (fondu + glissement) definie dans `widgets/effets.dart`.
+        onGenerateRoute: (RouteSettings settings) {
+          final Widget? page = switch (settings.name) {
+            '/intro' => const IntroScreen(),
+            '/login' => const LoginScreen(),
+            '/dashboard' => const DashboardScreen(),
+            '/devices' => const DeviceListScreen(),
+            '/settings' => const SettingsScreen(),
+            _ => null,
+          };
+          if (page == null) return null;
+          return RouteGlissement<dynamic>(page: page, settings: settings);
         },
       ),
     );

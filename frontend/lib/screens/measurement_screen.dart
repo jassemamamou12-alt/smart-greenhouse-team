@@ -6,6 +6,7 @@ import '../models/sensor.dart';
 import '../providers/devices_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/capteurs.dart';
+import '../widgets/effets.dart';
 import '../widgets/etat_vide.dart';
 import '../widgets/section_titre.dart';
 
@@ -77,33 +78,36 @@ class _MeasurementScreenState extends State<MeasurementScreen> {
                 : '${mesures.length} relevés · Plage normale ${seuil?.plage ?? "—"}',
             bas: mesures.isEmpty
                 ? null
-                : SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: <Widget>[
-                        _FiltreBadge(
-                          libelle: 'Tous (${mesures.length})',
-                          actif: _filtre == _FiltreHistorique.tous,
-                          onTap: () =>
-                              setState(() => _filtre = _FiltreHistorique.tous),
-                        ),
-                        const SizedBox(width: 8),
-                        _FiltreBadge(
-                          libelle: 'Normales ($nbNormales)',
-                          actif: _filtre == _FiltreHistorique.normales,
-                          onTap: () => setState(
-                            () => _filtre = _FiltreHistorique.normales,
+                : Apparition(
+                    delai: 60,
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: <Widget>[
+                          _FiltreBadge(
+                            libelle: 'Tous (${mesures.length})',
+                            actif: _filtre == _FiltreHistorique.tous,
+                            onTap: () =>
+                                setState(() => _filtre = _FiltreHistorique.tous),
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        _FiltreBadge(
-                          libelle: 'Alertes ($nbAlertes)',
-                          actif: _filtre == _FiltreHistorique.alertes,
-                          onTap: () => setState(
-                            () => _filtre = _FiltreHistorique.alertes,
+                          const SizedBox(width: 8),
+                          _FiltreBadge(
+                            libelle: 'Normales ($nbNormales)',
+                            actif: _filtre == _FiltreHistorique.normales,
+                            onTap: () => setState(
+                              () => _filtre = _FiltreHistorique.normales,
+                            ),
                           ),
-                        ),
-                      ],
+                          const SizedBox(width: 8),
+                          _FiltreBadge(
+                            libelle: 'Alertes ($nbAlertes)',
+                            actif: _filtre == _FiltreHistorique.alertes,
+                            onTap: () => setState(
+                              () => _filtre = _FiltreHistorique.alertes,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
           ),
@@ -143,9 +147,12 @@ class _MeasurementScreenState extends State<MeasurementScreen> {
                             final Color couleur = couleurPourEtat(etat);
                             final bool alerte = etat != EtatMesure.normale;
 
-                            return Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 5),
-                              child: Container(
+                            return Apparition(
+                              delai: (index > 6 ? 6 : index) * 45,
+                              child: Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 5),
+                                child: Container(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 14,
                                   vertical: 12,
@@ -204,8 +211,8 @@ class _MeasurementScreenState extends State<MeasurementScreen> {
                                                 Container(
                                                   padding:
                                                       const EdgeInsets.symmetric(
-                                                    horizontal: 7,
-                                                    vertical: 2,
+                                                    horizontal: 8,
+                                                    vertical: 3,
                                                   ),
                                                   decoration: BoxDecoration(
                                                     gradient: Palette.doux,
@@ -213,15 +220,26 @@ class _MeasurementScreenState extends State<MeasurementScreen> {
                                                         BorderRadius.circular(
                                                             999),
                                                   ),
-                                                  child: const Text(
-                                                    'Dernier',
-                                                    style: TextStyle(
-                                                      fontSize: 10.5,
-                                                      fontWeight:
-                                                          FontWeight.w700,
-                                                      color:
-                                                          Palette.vertProfond,
-                                                    ),
+                                                  child: const Row(
+                                                    mainAxisSize:
+                                                        MainAxisSize.min,
+                                                    children: <Widget>[
+                                                      PastilleRespirante(
+                                                        couleur: Palette.vert,
+                                                        taille: 6,
+                                                      ),
+                                                      SizedBox(width: 5),
+                                                      Text(
+                                                        'Dernier',
+                                                        style: TextStyle(
+                                                          fontSize: 10.5,
+                                                          fontWeight:
+                                                              FontWeight.w700,
+                                                          color: Palette
+                                                              .vertProfond,
+                                                        ),
+                                                      ),
+                                                    ],
                                                   ),
                                                 ),
                                               ],
@@ -278,6 +296,7 @@ class _MeasurementScreenState extends State<MeasurementScreen> {
                                   ],
                                 ),
                               ),
+                              ),
                             );
                           },
                         ),
@@ -302,24 +321,26 @@ class _FiltreBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
-        decoration: BoxDecoration(
-          color: actif ? Colors.white : Colors.white.withAlpha(28),
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(
-            color: actif ? Colors.white : Colors.white.withAlpha(55),
+    return Appui(
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+          decoration: BoxDecoration(
+            color: actif ? Colors.white : Colors.white.withAlpha(28),
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+              color: actif ? Colors.white : Colors.white.withAlpha(55),
+            ),
           ),
-        ),
-        child: Text(
-          libelle,
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
-            color: actif ? Palette.vertProfond : Colors.white,
+          child: Text(
+            libelle,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: actif ? Palette.vertProfond : Colors.white,
+            ),
           ),
         ),
       ),

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Vert profond du splash systeme = Palette.foret (0xFF042614). -->
+    <color name="launch_foret">#042614</color>
+</resources>

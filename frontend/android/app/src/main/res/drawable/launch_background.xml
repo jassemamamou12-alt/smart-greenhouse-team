@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Modify this file to customize your launch splash screen -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="@android:color/white" />
+    <!-- Vert profond Smart Greenhouse (Palette.foret) : le passage du
+         splash systeme vers l'ecran d'entree se fait sans rupture. -->
+    <item android:drawable="@color/launch_foret" />
 
     <!-- You can insert your own image assets here -->
     <!-- <item>

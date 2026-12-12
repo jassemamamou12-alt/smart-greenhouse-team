@@ -16,13 +16,13 @@ class Seuil {
   final double min;
   final double max;
 
-  /// Plage affichee a l'ecran, exemple `18 à 30 °C`.
+  /// Plage affichee a l'ecran, exemple `15 à 20 °C`.
   final String plage;
 }
 
 /// Seuils centralises : une seule source de verite pour toute l'application.
 const Map<String, Seuil> seuilsCapteurs = <String, Seuil>{
-  'temperature': Seuil(min: 18, max: 30, plage: '18 à 30 °C'),
+  'temperature': Seuil(min: 15, max: 20, plage: '15 à 20 °C'),
   'air_humidity': Seuil(min: 40, max: 80, plage: '40 à 80 %'),
   'light': Seuil(min: 20, max: 100, plage: '20 à 100 %'),
   'soil_moisture': Seuil(min: 30, max: 80, plage: '30 à 80 %'),

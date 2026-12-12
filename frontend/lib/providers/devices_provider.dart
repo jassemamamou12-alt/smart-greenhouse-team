@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../models/command.dart';
@@ -32,6 +34,10 @@ class DevicesProvider extends ChangeNotifier {
   String? _messageErreur;
   bool _rafraichissementEnCours = false;
 
+  /// Timer du polling temps reel (voir [demarrerPolling]).
+  Timer? _polling;
+  int _ticksPolling = 0;
+
   ChargementEtat get etat => _etat;
   List<Device> get devices => List<Device>.unmodifiable(_devices);
   String? get messageErreur => _messageErreur;
@@ -44,7 +50,7 @@ class DevicesProvider extends ChangeNotifier {
   }
 
   int nombreAppareilsActifs() =>
-      _devices.where((Device d) => d.isActive).length;
+      _devices.where((Device d) => d.enLigne).length;
 
   List<Command> commandesDe(int deviceId) => List<Command>.unmodifiable(
         _commandes.where((Command c) => c.deviceId == deviceId),
@@ -60,6 +66,10 @@ class DevicesProvider extends ChangeNotifier {
     _messageErreur = null;
     notifyListeners();
     await _synchroniser(signalerErreur: true);
+    // Polling temps reel global : demarre des la premiere tentative et
+    // reessaie silencieusement (~14 s) meme apres un echec (cold start
+    // Render, coupure reseau) pour auto-remonter l'ecran d'erreur.
+    demarrerPolling();
   }
 
   /// Rafraichit silencieusement les donnees en arriere-plan sans
@@ -67,6 +77,67 @@ class DevicesProvider extends ChangeNotifier {
   Future<void> rafraichirSilencieusement() async {
     if (_rafraichissementEnCours || _etat == ChargementEtat.enCours) return;
     await _synchroniser(signalerErreur: false);
+  }
+
+  /// Polling temps reel global, actif quel que soit l'ecran affiche.
+  ///
+  /// Cadence adaptative toutes les [periode] :
+  ///   - **2 s** tant qu'une commande est en attente : le passage
+  ///     `pending` -> `executed` s'affiche dans les 2 s qui suivent le
+  ///     PATCH de l'ESP32 ;
+  ///   - **~14 s** sinon (nouvelles mesures, `lastSeenAt`, statut en
+  ///     ligne des serres, auto-reapres du badge).
+  void demarrerPolling({Duration periode = const Duration(seconds: 2)}) {
+    if (_polling != null) return;
+    _polling = Timer.periodic(periode, (_) => _tickPolling());
+  }
+
+  /// Arrete le polling (deconnexion, session expiree, dispose).
+  void arreterPolling() {
+    _polling?.cancel();
+    _polling = null;
+    _ticksPolling = 0;
+  }
+
+  Future<void> _tickPolling() async {
+    _ticksPolling++;
+    if (_etat == ChargementEtat.initial || _etat == ChargementEtat.enCours) {
+      return;
+    }
+    final bool enAttente = _commandes.any((Command c) => c.estEnAttente);
+    if (enAttente) {
+      await _rafraichirCommandes();
+    } else if (_ticksPolling % 7 == 0) {
+      // Toutes les ~14 s : mesures + derniere connexion + statut.
+      await rafraichirSilencieusement();
+    }
+  }
+
+  /// Rafraichit uniquement les commandes (requete legere) : permet un
+  /// retour rapide « en attente -> executee » sans recharger les mesures.
+  Future<void> _rafraichirCommandes() async {
+    if (_rafraichissementEnCours) return;
+    _rafraichissementEnCours = true;
+    try {
+      final ReponseApi reponse = await _api.get('/api/commands');
+      if (reponse.statusCode == 401) {
+        arreterPolling();
+        return;
+      }
+      final List<Command>? chargees = _commandesValides(
+        reponse,
+        _devices.map((Device d) => d.id).toSet(),
+      );
+      if (chargees == null || _commandesIdentiques(chargees, _commandes)) {
+        return;
+      }
+      _commandes = chargees;
+      notifyListeners();
+    } catch (_) {
+      // Erreur reseau silencieuse : le prochain tick reessaiera.
+    } finally {
+      _rafraichissementEnCours = false;
+    }
   }
 
   Future<void> _synchroniser({required bool signalerErreur}) async {
@@ -119,19 +190,11 @@ class DevicesProvider extends ChangeNotifier {
       }
 
       final ReponseApi reponseCommandes = await _api.get('/api/commands');
-      if (reponseCommandes.ok) {
-        final Set<int> ids = appareils.map((Device d) => d.id).toSet();
-        final List<Command> chargees = <Command>[];
-        for (final dynamic c in _membres(reponseCommandes)) {
-          if (c is! Map<String, dynamic>) continue;
-          final Command commande = _commandeDepuisJson(c);
-          if (ids.contains(commande.deviceId)) chargees.add(commande);
-        }
-        chargees.sort(
-          (Command a, Command b) => b.createdAt.compareTo(a.createdAt),
-        );
-        _commandes = chargees;
-      }
+      final List<Command>? chargees = _commandesValides(
+        reponseCommandes,
+        appareils.map((Device d) => d.id).toSet(),
+      );
+      if (chargees != null) _commandes = chargees;
 
       _devices = appareils;
       _etat = ChargementEtat.succes;
@@ -140,6 +203,10 @@ class DevicesProvider extends ChangeNotifier {
       if (signalerErreur) {
         _messageErreur = 'Session expirée — reconnectez-vous';
         _etat = ChargementEtat.erreur;
+      } else {
+        // Session expiree pendant un poll silencieux : on arrete le
+        // polling (il sera relance au prochain chargement reussi).
+        arreterPolling();
       }
     } catch (_) {
       if (signalerErreur) {
@@ -210,8 +277,36 @@ class DevicesProvider extends ChangeNotifier {
 
   @override
   void dispose() {
+    arreterPolling();
     if (_proprietaire) _api.dispose();
     super.dispose();
+  }
+
+  /// Analyse la reponse `GET /api/commands` : `null` si elle est invalide
+  /// (on conserve alors l'existant), sinon la triee du plus recent au
+  /// plus ancien, filtree sur les appareils connus.
+  static List<Command>? _commandesValides(ReponseApi reponse, Set<int> ids) {
+    if (!reponse.ok) return null;
+    final List<Command> chargees = <Command>[];
+    for (final dynamic c in _membres(reponse)) {
+      if (c is! Map<String, dynamic>) continue;
+      final Command commande = _commandeDepuisJson(c);
+      if (ids.contains(commande.deviceId)) chargees.add(commande);
+    }
+    chargees.sort(
+      (Command a, Command b) => b.createdAt.compareTo(a.createdAt),
+    );
+    return chargees;
+  }
+
+  /// Comparaison `id` + `statut` : evite un `notifyListeners()` inutile
+  /// a chaque tick de polling sans changement.
+  static bool _commandesIdentiques(List<Command> a, List<Command> b) {
+    if (a.length != b.length) return false;
+    for (int i = 0; i < a.length; i++) {
+      if (a[i].id != b[i].id || a[i].status != b[i].status) return false;
+    }
+    return true;
   }
 
   static List<dynamic> _membres(ReponseApi reponse) {

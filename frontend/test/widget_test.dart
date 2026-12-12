@@ -13,6 +13,18 @@ import 'package:smart_greenhouse/screens/sensor_screen.dart';
 import 'package:smart_greenhouse/services/api_client.dart';
 import 'package:smart_greenhouse/widgets/badge_statut_api.dart';
 
+/// Equivalent borne de `pumpAndSettle`.
+///
+/// Les animations en boucle introduites dans l'UI (pastille API qui pulse,
+/// squelettes de chargement qui scintillent) empechent `pumpAndSettle` de se
+/// stabiliser : on pousse donc un nombre fixe de frames, ce qui laisse aussi
+/// le temps aux futures (login, chargement) de se resoudre.
+Future<void> _stabiliser(WidgetTester tester) async {
+  for (int i = 0; i < 15; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
 /// Client factice complet : rejoue les routes reelles de l'API sans
 /// aucun appel reseau pendant les tests.
 class _FakeApiClient implements ApiClient {
@@ -20,6 +32,10 @@ class _FakeApiClient implements ApiClient {
   String? token;
 
   final List<String> commandesEnvoyees = <String>[];
+
+  /// Commandes creees via POST, rejouees par GET /api/commands comme le
+  /// fait la vraie API (sinon un poll effacerait le statut « pending »).
+  final List<Map<String, dynamic>> commandesCreees = <Map<String, dynamic>>[];
 
   @override
   Future<bool> checkHealth() async => true;
@@ -41,7 +57,13 @@ class _FakeApiClient implements ApiClient {
     if (path == '/api/commands') {
       return ReponseApi(
         200,
-        <String, dynamic>{'member': <dynamic>[], 'totalItems': 0},
+        <String, dynamic>{
+          'member': <dynamic>[
+            for (final Map<String, dynamic> c in commandesCreees)
+              <String, dynamic>{...c},
+          ],
+          'totalItems': commandesCreees.length,
+        },
       );
     }
     return const ReponseApi(404, null);
@@ -58,19 +80,18 @@ class _FakeApiClient implements ApiClient {
     }
     if (RegExp(r'^/api/devices/\d+/commands$').hasMatch(path)) {
       commandesEnvoyees.add(path);
-      return ReponseApi(
-        201,
-        <String, dynamic>{
-          'id': 42,
-          'deviceId': 1,
-          'actuator': corps['actuator'] as String? ?? 'pump',
-          'action': corps['action'] as String? ?? 'on',
-          'durationSeconds': corps['durationSeconds'],
-          'status': 'pending',
-          'createdAt': DateTime.now().toUtc().toIso8601String(),
-          'executedAt': null,
-        },
-      );
+      final Map<String, dynamic> commande = <String, dynamic>{
+        'id': 42 + commandesCreees.length,
+        'deviceId': 1,
+        'actuator': corps['actuator'] as String? ?? 'pump',
+        'action': corps['action'] as String? ?? 'on',
+        'durationSeconds': corps['durationSeconds'],
+        'status': 'pending',
+        'createdAt': DateTime.now().toUtc().toIso8601String(),
+        'executedAt': null,
+      };
+      commandesCreees.add(commande);
+      return ReponseApi(201, <String, dynamic>{...commande});
     }
     return const ReponseApi(404, null);
   }
@@ -153,12 +174,20 @@ class _FakeApiClient implements ApiClient {
 const String _email = 'amel@example.com';
 const String _motDePasse = 'serre2026';
 
-Future<void> _pump(WidgetTester tester, {ApiClient? api}) async {
+Future<void> _pump(
+  WidgetTester tester, {
+  ApiClient? api,
+  bool intro = false,
+}) async {
   tester.view.physicalSize = const Size(1080, 2400);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
-    SmartGreenhouseApp(apiClient: api ?? _FakeApiClient()),
+    SmartGreenhouseApp(
+      apiClient: api ?? _FakeApiClient(),
+      // L'ecran d'entree est purement visuel : on va directement au login.
+      introActivee: intro,
+    ),
   );
 }
 
@@ -167,7 +196,7 @@ Future<void> _connecter(WidgetTester tester, {ApiClient? api}) async {
   await tester.enterText(find.byType(TextFormField).first, _email);
   await tester.enterText(find.byType(TextFormField).last, _motDePasse);
   await tester.tap(find.text('Se connecter'));
-  await tester.pumpAndSettle();
+  await _stabiliser(tester);
 }
 
 void main() {
@@ -176,6 +205,27 @@ void main() {
     await _pump(tester);
 
     expect(find.text('Smart Greenhouse'), findsOneWidget);
+    expect(find.byType(LoginScreen), findsOneWidget);
+    expect(find.text('Se connecter'), findsOneWidget);
+  });
+
+  testWidgets('ecran d’entree : presentation puis acces a la connexion',
+      (WidgetTester tester) async {
+    await _pump(tester, intro: true);
+    // Splash (~0,6 s) + scene serre animee (~3,0 s) + carte (~1,2 s).
+    await _stabiliser(tester);
+    await _stabiliser(tester);
+    await _stabiliser(tester);
+    await _stabiliser(tester);
+
+    expect(find.text('Smart Greenhouse'), findsOneWidget);
+    expect(find.text('Temps réel'), findsOneWidget);
+    expect(find.text('Commencer'), findsOneWidget);
+    expect(find.byType(LoginScreen), findsNothing);
+
+    await tester.tap(find.text('Commencer'));
+    await _stabiliser(tester);
+
     expect(find.byType(LoginScreen), findsOneWidget);
     expect(find.text('Se connecter'), findsOneWidget);
   });
@@ -197,7 +247,7 @@ void main() {
     await tester.enterText(find.byType(TextFormField).first, _email);
     await tester.enterText(find.byType(TextFormField).last, 'mauvais-mdp');
     await tester.tap(find.text('Se connecter'));
-    await tester.pumpAndSettle();
+    await _stabiliser(tester);
 
     expect(find.text('Identifiants invalides'), findsOneWidget);
     expect(find.byType(LoginScreen), findsOneWidget);
@@ -222,21 +272,21 @@ void main() {
     await _connecter(tester);
 
     await tester.tap(find.text('3 appareil(s)'));
-    await tester.pumpAndSettle();
+    await _stabiliser(tester);
     expect(find.text('Mes appareils'), findsOneWidget);
 
     await tester.tap(find.text('Serre A').first);
-    await tester.pumpAndSettle();
+    await _stabiliser(tester);
     expect(find.textContaining('Tunnel 1'), findsWidgets);
     expect(find.text('Capteurs'), findsOneWidget);
 
     await tester.tap(find.widgetWithText(ListTile, 'Température'));
-    await tester.pumpAndSettle();
+    await _stabiliser(tester);
     expect(find.byType(SensorScreen), findsOneWidget);
     expect(find.text('Dernière valeur reçue'), findsOneWidget);
 
     await tester.tap(find.text('Voir l’historique'));
-    await tester.pumpAndSettle();
+    await _stabiliser(tester);
     expect(find.byType(MeasurementScreen), findsOneWidget);
     expect(find.text('Historique — Température'), findsOneWidget);
   });
@@ -247,11 +297,11 @@ void main() {
     await _connecter(tester, api: api);
 
     await tester.tap(find.text('Serre A').first);
-    await tester.pumpAndSettle();
+    await _stabiliser(tester);
     expect(find.byType(DeviceDetailsScreen), findsOneWidget);
 
     await tester.tap(find.text('Arroser maintenant'));
-    await tester.pumpAndSettle();
+    await _stabiliser(tester);
 
     expect(api.commandesEnvoyees, contains('/api/devices/1/commands'));
     expect(find.text('En attente de l’ESP32…'), findsOneWidget);
@@ -263,12 +313,12 @@ void main() {
     await _connecter(tester);
 
     await tester.tap(find.byTooltip('Réglages'));
-    await tester.pumpAndSettle();
+    await _stabiliser(tester);
     expect(find.text('Réglages'), findsOneWidget);
     expect(find.text(_email), findsOneWidget);
 
     await tester.tap(find.text('Se déconnecter'));
-    await tester.pumpAndSettle();
+    await _stabiliser(tester);
 
     expect(find.byType(LoginScreen), findsOneWidget);
     expect(find.text('Tableau de bord'), findsNothing);
